@@ -281,7 +281,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     <section class="panel">
       <div class="panel-head">
         <h2>Contratos</h2>
-        <input class="search" id="search" type="search" placeholder="Buscar cliente, contratante ou processo">
+        <input class="search" id="search" type="search" aria-label="Buscar contratos" placeholder="Buscar cliente, contratante ou processo">
         <select id="filter" style="width:auto">
           <option value="abertos">Em aberto</option>
           <option value="atraso">Com atraso</option>
@@ -593,7 +593,8 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     bSched.addEventListener("click", () => { sched.hidden = !sched.hidden; bSched.textContent = sched.hidden ? "Ver parcelas" : "Esconder parcelas"; });
     const bEdit = el("button", "small", "Editar"); bEdit.type = "button";
     bEdit.addEventListener("click", () => openForm(c));
-    const bDel = el("button", "small danger", confirmDelete === c.id ? "Confirmar exclusão" : "Excluir"); bDel.type = "button";
+    const bDel = el("button", "small danger", confirmDelete === c.id ? "Sim, excluir contrato" : "Excluir"); bDel.type = "button";
+    if (confirmDelete === c.id) bDel.setAttribute("aria-label", "Sim, excluir o contrato de " + (c.cliente || c.nome || "este cliente"));
     if (confirmDelete === c.id) bDel.classList.add("confirm");
     bDel.addEventListener("click", () => {
       if (confirmDelete === c.id) { confirmDelete = null; removeContrato(c.id); }

@@ -20,3 +20,27 @@ html:root[data-tema="claro"] {
 }
 /* Inside the office system the left menu already says which app this is and lets you sign out. */
 html[data-embutido] #btn-logout, html[data-embutido] #btn-sair { display: none !important; }
+
+/* ---------- Polish pass (VectorLab review): one rhythm across the four apps ---------- */
+/* Same content width everywhere, so switching apps in the menu doesn't make the page jump. */
+html[data-tema] .wrap { max-width: 1120px; }
+/* Money and counts in the body font with even-width digits, instead of a typewriter look. */
+html[data-tema] { --f-num: var(--f-body); }
+html[data-tema] .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* Depth: a hairline + soft shadow lifts cards off the background (borders first, shadow second). */
+html[data-tema="escuro"] :is(.card, .stat, .panel, .tile, .today) { box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 10px 24px -18px rgba(0,0,0,.75); }
+html[data-tema="claro"] :is(.card, .stat, .panel, .tile, .today) { box-shadow: 0 1px 2px rgba(20,33,61,.05), 0 8px 20px -16px rgba(20,33,61,.18); }
+html[data-tema] .stats .stat { box-shadow: none; }
+/* Clickable cards show they are clickable before the mouse arrives. */
+html[data-tema] button.card { transition: border-color .15s ease, transform .15s ease; }
+html[data-tema] button.card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+/* A visible keyboard focus everywhere. */
+html[data-tema] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Search fields carry a magnifier so they read as search even when empty. */
+html[data-tema] input[type="search"] { padding-left: 38px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4bb' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 12px 50%; background-size: 17px; }
+/* Section labels: one size and tracking. */
+html[data-tema] .label { letter-spacing: .08em; }
+/* Respect "reduce motion" in the system settings. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-tema] *, html[data-tema] *::before, html[data-tema] *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

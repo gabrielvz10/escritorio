@@ -69,8 +69,11 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .item[aria-current="page"] { box-shadow: inset 0 3px 0 var(--gold); }
   .rodape { margin: 0; border: 0; padding: 0; flex: 0 0 auto; }
   .acoes { flex-direction: column; height: 100%; justify-content: center; }
-  .acoes button { padding: 6px 8px; }
+  .acoes { gap: 4px; }
+  .acoes button { padding: 0; width: 40px; min-height: 40px; display: grid; place-items: center; font-size: 15px; }
+  .item { min-height: 52px; }
 }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 </style>
 <script>
 (function () { var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {} document.documentElement.setAttribute("data-tema", t); })();
