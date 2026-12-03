@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Documentos">
+<title>Gerador de contratos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: state tabs on top; list of models; choosing one opens a full sheet: form on the left, live preview on the right (stacked on phones). */
+:root {
+  --bg: #f3f4f6; --surface: #ffffff; --ink: #161b26; --muted: #5d6576; --line: #dde1e8;
+  --accent: #14213d; --accent-2: #c9a227; --accent-soft: #e6eaf3;
+  --ok: #1d7a4d; --ok-soft: #e2f3ea; --bad: #b3261e; --bad-soft: #fbe5e3; --warn-soft: #fbf3d9;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1218; --surface: #181d27; --ink: #e8ebf1; --muted: #9aa3b5; --line: #2a3140;
+    --accent: #a9bcf0; --accent-2: #e3c35a; --accent-soft: #1f2a44; --ok: #5ccf94; --ok-soft: #173326; --bad: #ff8a80; --bad-soft: #42201e; --warn-soft: #3a3115; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+[hidden] { display: none !important; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.45rem; }
+h2 { font-size: 1.1rem; }
+.wrap { max-width: 1000px; margin: 0 auto; padding-block: 20px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+header .sub { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+button { font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 9px 14px; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible, .modelo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button:disabled { opacity: 0.55; cursor: default; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 4px 14px; font-size: 1.3rem; line-height: 1.4; user-select: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(10,14,22,.18); padding: 6px; min-width: 250px; z-index: 30; display: flex; flex-direction: column; gap: 2px; }
+.menu-pop button { text-align: left; border-color: transparent; }
+.menu-pop button:hover { background: var(--bg); }
+.user-email { font-size: 0.82rem; color: var(--muted); padding: 8px 12px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; overflow-wrap: anywhere; }
+
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.tab { border: 0; background: transparent; padding: 10px 6px; border-radius: 9px; font-weight: 600; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1.2; }
+.tab .uf { font-family: var(--f-display); font-size: 1.05rem; }
+.tab .nm { font-size: 0.72rem; font-weight: 500; }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--surface); }
+.oab-info { font-size: 0.85rem; color: var(--muted); }
+.oab-info b { color: var(--ink); }
+
+.lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 680px) { .lista { grid-template-columns: minmax(0, 1fr); } }
+.modelo { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; width: 100%; font: inherit; color: inherit; }
+.modelo:hover { border-color: var(--accent); }
+.modelo h3 { font-size: 1rem; }
+.modelo .meta { font-size: 0.82rem; color: var(--muted); }
+.tipo { align-self: flex-start; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.faltando { font-size: 0.8rem; color: var(--bad); }
+.status { font-size: 0.9rem; color: var(--muted); }
+
+/* Sheet */
+.sheet { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px); }
+.sheet-head { display: flex; align-items: center; gap: 10px; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); }
+.sheet-head h2 { flex: 1; min-width: 0; font-size: 1.02rem; }
+.sheet-head .uf-pill { font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--accent); color: var(--surface); }
+.sheet-body { flex: 1; min-height: 0; overflow: auto; }
+.sheet-grid { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 20px; padding: 18px max(16px, env(safe-area-inset-right, 0px)) 110px max(16px, env(safe-area-inset-left, 0px)); align-items: start; }
+@media (max-width: 900px) { .sheet-grid { grid-template-columns: minmax(0, 1fr); } }
+.form { display: flex; flex-direction: column; gap: 16px; }
+fieldset { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px 14px 14px; margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+legend { font-family: var(--f-display); font-weight: 600; font-size: 0.95rem; padding: 0 6px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field label, .field .flabel { font-size: 0.86rem; font-weight: 600; }
+.hint { font-size: 0.78rem; color: var(--muted); }
+.erro { font-size: 0.8rem; color: var(--bad); }
+input, textarea, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px; width: 100%; min-width: 0; }
+input.invalido, textarea.invalido, select.invalido { border-color: var(--bad); background: var(--bad-soft); }
+textarea { resize: vertical; min-height: 70px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.seg button { padding: 10px 6px; font-size: 0.88rem; font-weight: 600; line-height: 1.25; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.frase { font-size: 0.85rem; background: var(--accent-soft); border-radius: 9px; padding: 10px 12px; line-height: 1.5; }
+.nomes { display: flex; flex-direction: column; gap: 8px; }
+.nome-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.nome-linha button { padding: 8px 12px; }
+.link-btn { align-self: flex-start; border: 0; background: none; color: var(--accent); font-weight: 600; padding: 4px 0; }
+
+.previa-box { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.previa-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.folha { background: #ffffff; color: #111111; border-radius: 6px; box-shadow: 0 6px 24px rgba(10,14,22,.12); padding: 34px 38px; font-size: 11.5px; line-height: 1.5; max-height: 74vh; overflow: auto; }
+.folha p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.folha .vazio { height: 6px; margin: 0; }
+.folha .campo { background: #fff3c4; border-radius: 2px; }
+.folha .falta { background: #fde2e0; color: #b3261e; border-radius: 2px; }
+.folha .pb { border-top: 1px dashed #b5b5b5; margin: 14px -38px; }
+.folha .colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+@media (max-width: 900px) { .previa-box { position: static; } .folha { max-height: none; padding: 22px 18px; } .folha .pb { margin: 12px -18px; } }
+
+.acoes { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.acoes-in { max-width: 1200px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.acoes-in .msg { flex: 1 1 200px; font-size: 0.85rem; color: var(--muted); }
+.acoes-in .msg.bad { color: var(--bad); }
+.acoes-in button { padding: 12px 18px; }
+
+.login { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding-block: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px; width: min(400px, 100%); display: flex; flex-direction: column; gap: 16px; text-align: center; }
+.login-card img { width: 72px; height: 72px; margin: 0 auto; border-radius: 16px; }
+.login-card p { margin: 0; color: var(--muted); }
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; padding: 12px 16px; }
+.btn-google svg { width: 18px; height: 18px; }
+.form-err { color: var(--bad); font-size: 0.9rem; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(90px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 60; max-width: calc(100vw - 32px); }
+.painel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 640px) {
+  input, textarea, select { font-size: 16px; }
+  h1 { font-size: 1.2rem; }
+  .acoes-in .msg { flex-basis: 100%; }
+  .acoes-in button { flex: 1 1 0; }
+}
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script>
+// Test office system: shared light/dark choice (dark by default) and "inside the menu" flag.
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+  window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
+})();
+</script>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <div class="login-card">
+    <img src="icon-192.png" alt="">
+    <h1>Gerador de contratos</h1>
+    <p>Contratos, petições e recibos prontos. Entre com a sua conta Google.</p>
+    <button class="btn-google" id="btn-login" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Entrar com Google
+    </button>
+    <div class="form-err" id="login-err" hidden></div>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1>Gerador de contratos</h1>
+      <div class="sub">Escolha o estado e o modelo. Preencha, confira e baixe.</div>
+    </div>
+    <details class="menu" id="menu">
+      <summary aria-label="Mais opções">⋯</summary>
+      <div class="menu-pop">
+        <span class="user-email" id="user-email"></span>
+        <button type="button" id="btn-modelos" hidden>Atualizar modelos (arquivo .zip)</button>
+        <button type="button" id="btn-logout">Sair</button>
+      </div>
+    </details>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <div class="oab-info" id="oab-info"></div>
+  <div class="status" id="status" hidden></div>
+  <div class="lista" id="lista"></div>
+
+  <section class="painel" id="painel-modelos" hidden>
+    <h2>Atualizar modelos</h2>
+    <p class="hint" style="margin:0">Escolha o arquivo <b>pacote-modelos.zip</b>. Os modelos ficam guardados no Firebase, protegidos pelo login. Só a equipe consegue abrir.</p>
+    <input type="file" id="arquivo-pacote" accept=".zip,application/zip">
+    <div class="status" id="pacote-status"></div>
+  </section>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-head">
+    <button type="button" id="btn-voltar" aria-label="Voltar">←</button>
+    <h2 id="sheet-titulo"></h2>
+    <span class="uf-pill" id="sheet-uf"></span>
+  </div>
+  <div class="sheet-body">
+    <div class="sheet-grid">
+      <form class="form" id="form" novalidate></form>
+      <div class="previa-box">
+        <div class="previa-head"><span class="label">Prévia do documento</span><span class="hint">Campos em amarelo vêm do formulário</span></div>
+        <div class="folha" id="previa"></div>
+      </div>
+    </div>
+  </div>
+  <div class="acoes">
+    <div class="acoes-in">
+      <span class="msg" id="acoes-msg">Preencha os campos. A prévia se atualiza sozinha.</span>
+      <button type="button" id="btn-word">Baixar Word</button>
+      <button type="button" class="primary" id="btn-pdf">Baixar PDF</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="logica.js"></script>
+<script src="catalogo.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+};
+// Who may enter and who may update the models is decided by the Firebase rules (the team's e-mails live there, not here).
+const CHUNK = 700000;
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+
+const L = window.Logica, C = window.Catalogo;
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+let toastT = null;
+function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3500); }
+const hoje = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const maiusc = (t) => String(t || "").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR");
+
+let usuario = null, estadoAtual = "ES", disponiveis = {};
+const cacheModelo = {};
+
+// ---------- scripts loaded only when needed ----------
+const carregados = {};
+function carregarScript(src) {
+  if (!carregados[src]) carregados[src] = new Promise((ok, erro) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => erro(new Error("Não carregou " + src)); document.head.appendChild(s); });
+  return carregados[src];
+}
+const LIB = {
+  pdfmake: "https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js",
+  pdf: "pdf.js",
+  pizzip: "https://cdn.jsdelivr.net/npm/pizzip@3.3.0/dist/pizzip.min.js",
+  docxtemplater: "https://cdn.jsdelivr.net/npm/docxtemplater@3.71.1/build/docxtemplater.js",
+  jszip: "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+};
+
+// ---------- stored models (Firebase) ----------
+// modelos/{id} = { partes: { "modelo.docx": n, "layout.json": n, "fundo1.jpg": n, ... }, atualizadoEm, por }
+// modelos/{id}/partes/{arquivo}__{k} = { d: base64 piece }
+async function lerArquivo(id, nome, n) {
+  const pedacos = [];
+  for (let k = 0; k < n; k++) {
+    const s = await getDoc(doc(fs, "modelos", id, "partes", nome + "__" + k));
+    if (!s.exists()) throw new Error("Parte faltando: " + nome);
+    pedacos.push(s.data().d);
+  }
+  return pedacos.join("");
+}
+async function abrirArquivosModelo(id) {
+  if (cacheModelo[id]) return cacheModelo[id];
+  const info = await getDoc(doc(fs, "modelos", id));
+  if (!info.exists()) throw new Error("O modelo ainda não foi enviado.");
+  const partes = info.data().partes;
+  const docx = await lerArquivo(id, "modelo.docx", partes["modelo.docx"]);
+  const layout = JSON.parse(decodeURIComponent(escape(atob(await lerArquivo(id, "layout.json", partes["layout.json"])))));
+  const fundos = [];
+  for (const f of ["fundo1.jpg", "fundo2.jpg"]) if (partes[f]) fundos.push("data:image/jpeg;base64," + await lerArquivo(id, f, partes[f]));
+  return (cacheModelo[id] = { docx, layout, fundos });
+}
+async function verDisponiveis() {
+  disponiveis = {};
+  try {
+    const s = await getDocs(collection(fs, "modelos"));
+    s.docs.forEach((d) => { disponiveis[d.id] = d.data(); });
+    $("status").hidden = true;
+  } catch (e) {
+    $("status").hidden = false;
+    $("status").textContent = e && e.code === "permission-denied"
+      ? "Seu e-mail não tem acesso aos modelos. Peça ao Gabriel para liberar."
+      : "Não consegui carregar os modelos. Verifique a internet.";
+  }
+  renderLista();
+}
+
+// Upload the package made from the office's Word models (one folder per model).
+async function enviarPacote(arquivo) {
+  const st = $("pacote-status");
+  await carregarScript(LIB.jszip);
+  const zip = await JSZip.loadAsync(arquivo);
+  const ids = C.MODELOS.map((m) => m.id);
+  let feitos = 0;
+  for (const id of ids) {
+    const arquivos = Object.keys(zip.files).filter((n) => n.startsWith(id + "/") && !zip.files[n].dir);
+    if (!arquivos.length) continue;
+    st.textContent = "Enviando " + id + "…";
+    const partes = {};
+    for (const caminho of arquivos) {
+      const nome = caminho.slice(id.length + 1);
+      const b64 = await zip.files[caminho].async("base64");
+      const n = Math.ceil(b64.length / CHUNK) || 1;
+      for (let k = 0; k < n; k++) await setDoc(doc(fs, "modelos", id, "partes", nome + "__" + k), { d: b64.slice(k * CHUNK, (k + 1) * CHUNK) });
+      partes[nome] = n;
+    }
+    await setDoc(doc(fs, "modelos", id), { partes, atualizadoEm: new Date().toISOString(), por: usuario.email });
+    delete cacheModelo[id];
+    feitos++;
+  }
+  st.textContent = feitos ? feitos + " modelos atualizados." : "Nenhum modelo reconhecido nesse arquivo.";
+  await verDisponiveis();
+}
+
+// ---------- tabs and list ----------
+function renderTabs() {
+  const box = $("tabs"); box.replaceChildren();
+  C.ESTADOS.forEach((e) => {
+    const b = el("button", "tab"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(e.id === estadoAtual));
+    b.append(el("span", "uf", e.id), el("span", "nm", e.nome));
+    b.addEventListener("click", () => { estadoAtual = e.id; try { localStorage.setItem("documentos-uf", e.id); } catch (x) {} renderTabs(); renderLista(); });
+    box.appendChild(b);
+  });
+  const e = C.ESTADOS.find((x) => x.id === estadoAtual);
+  $("oab-info").replaceChildren(document.createTextNode("Nesta aba, os documentos saem com a "), el("b", null, "OAB/" + e.oab.uf + " " + e.oab.num), document.createTextNode(" do Dr. Rafael."));
+}
+function renderLista() {
+  const box = $("lista"); box.replaceChildren();
+  C.MODELOS.filter((m) => m.estados.includes(estadoAtual)).forEach((m) => {
+    const b = el("button", "modelo"); b.type = "button";
+    b.append(el("span", "tipo", m.tipo), el("h3", null, m.titulo));
+    const nCampos = m.grupos.reduce((s, g) => s + g[1].length, 0);
+    b.appendChild(el("span", "meta", nCampos + (nCampos === 1 ? " campo para preencher" : " campos para preencher")));
+    if (!disponiveis[m.id]) b.appendChild(el("span", "faltando", "Modelo ainda não enviado ao sistema."));
+    b.addEventListener("click", () => abrirModelo(m));
+    box.appendChild(b);
+  });
+}
+
+// ---------- form ----------
+let atual = null;     // { modelo, estado, valores, erros }
+function abrirModelo(m) {
+  const estado = C.ESTADOS.find((x) => x.id === estadoAtual);
+  atual = { modelo: m, estado, valores: {}, tocados: new Set(), arquivos: null };
+  m.grupos.forEach(([, campos]) => campos.forEach((c) => {
+    if (c.tipo === "data") atual.valores[c.id] = c.padraoHoje ? hoje() : "";
+    else if (c.tipo === "escolha") atual.valores[c.id] = c.padrao || "";
+    else if (c.tipo === "nomes") atual.valores[c.id] = [""];
+    else if (c.tipo === "pagamento") atual.valores[c.id] = { forma: "avista", dataPagamento: hoje(), parcelas: "", primeiroVencimento: "", entrada: "", dataEntrada: hoje(), texto: "" };
+    else atual.valores[c.id] = "";
+  }));
+  $("sheet-titulo").textContent = m.titulo;
+  $("sheet-uf").textContent = estado.id;
+  montarForm();
+  $("sheet").hidden = false; document.body.style.overflow = "hidden";
+  $("acoes-msg").className = "msg"; $("acoes-msg").textContent = "Preencha os campos. A prévia se atualiza sozinha.";
+  atualizarPrevia();
+  abrirArquivosModelo(m.id).then((a) => { if (atual && atual.modelo === m) { atual.arquivos = a; atualizarPrevia(); } })
+    .catch((e) => { if (atual && atual.modelo === m) { $("previa").replaceChildren(el("p", null, "Este modelo ainda não foi enviado ao sistema. Um responsável precisa usar \"Atualizar modelos\" no menu ⋯.")); } });
+  setTimeout(() => { const f = $("form").querySelector("input, textarea"); if (f && window.innerWidth > 900) f.focus(); }, 50);
+}
+function fecharModelo() { $("sheet").hidden = true; document.body.style.overflow = ""; atual = null; }
+$("btn-voltar").addEventListener("click", fecharModelo);
+
+function campoInput(c, attrs) {
+  const i = el(c.tipo === "endereco" ? "textarea" : "input");
+  i.id = "f-" + c.id; Object.assign(i, attrs || {});
+  if (c.tipo === "endereco") i.rows = 2;
+  i.value = atual.valores[c.id] || "";
+  i.addEventListener("input", () => { atual.valores[c.id] = i.value; atualizarPrevia(); });
+  i.addEventListener("blur", () => { atual.tocados.add(c.id); formatarAoSair(c, i); validarCampo(c); atualizarPrevia(); });
+  return i;
+}
+function formatarAoSair(c, i) {
+  if (c.tipo === "cpf" && L.soDigitos(i.value).length === 11) i.value = L.formatarCpf(i.value);
+  if (c.tipo === "telefone") i.value = L.formatarTelefone(i.value);
+  if (c.tipo === "valor") { const v = L.lerValor(i.value); if (!isNaN(v)) i.value = L.reais(v).replace("R$ ", ""); }
+  atual.valores[c.id] = i.value;
+}
+
+function montarForm() {
+  const form = $("form"); form.replaceChildren();
+  atual.modelo.grupos.forEach(([titulo, campos]) => {
+    const fsEl = el("fieldset"); fsEl.appendChild(el("legend", null, titulo));
+    campos.forEach((c) => fsEl.appendChild(montarCampo(c)));
+    form.appendChild(fsEl);
+  });
+}
+function montarCampo(c) {
+  const f = el("div", "field"); f.dataset.campo = c.id;
+  if (c.tipo === "pagamento") return montarPagamento(c, f);
+  if (c.tipo === "genero") return montarGenero(c, f);
+  if (c.tipo === "nomes") return montarNomes(c, f);
+  const lab = el("label", null, c.rotulo + (c.opcional ? " (opcional)" : "")); lab.htmlFor = "f-" + c.id; f.appendChild(lab);
+  let i;
+  if (c.tipo === "escolha") {
+    i = el("select"); i.id = "f-" + c.id;
+    c.opcoes.forEach((o) => { const op = el("option", null, o); op.value = o; i.appendChild(op); });
+    i.value = atual.valores[c.id];
+    i.addEventListener("change", () => { atual.valores[c.id] = i.value; atualizarPrevia(); });
+  } else if (c.tipo === "data") i = campoInput(c, { type: "date" });
+  else if (c.tipo === "cpf") i = campoInput(c, { inputMode: "numeric", placeholder: "000.000.000-00", autocomplete: "off" });
+  else if (c.tipo === "telefone") i = campoInput(c, { inputMode: "tel", placeholder: "(27) 99999-9999", autocomplete: "off" });
+  else if (c.tipo === "valor") i = campoInput(c, { inputMode: "decimal", placeholder: "2.000,00", autocomplete: "off" });
+  else if (c.tipo === "processo") i = campoInput(c, { placeholder: "0000000-00.0000.0.00.0000", autocomplete: "off" });
+  else i = campoInput(c, { autocomplete: "off", autocapitalize: c.tipo === "nome" ? "characters" : "sentences" });
+  f.appendChild(i);
+  if (c.dica) f.appendChild(el("span", "hint", c.dica));
+  f.appendChild(Object.assign(el("span", "erro"), { hidden: true }));
+  return f;
+}
+function montarGenero(c, f) {
+  f.appendChild(el("span", "flabel", c.rotulo));
+  const seg = el("div", "seg"); seg.id = "f-" + c.id;
+  const desenhar = () => {
+    seg.replaceChildren();
+    [["m", "Masculino"], ["f", "Feminino"]].forEach(([k, rot]) => {
+      const b = el("button", null, rot); b.type = "button"; b.setAttribute("aria-pressed", String(atual.valores[c.id] === k));
+      b.addEventListener("click", () => { atual.valores[c.id] = k; atual.tocados.add(c.id); desenhar(); validarCampo(c); atualizarPrevia(); });
+      seg.appendChild(b);
+    });
+  };
+  desenhar();
+  f.append(seg, Object.assign(el("span", "erro"), { hidden: true }));
+  return f;
+}
+function montarNomes(c, f) {
+  f.appendChild(el("span", "flabel", c.rotulo + (atual.valores[c.id].length > 1 ? "s" : "")));
+  const box = el("div", "nomes");
+  const desenhar = () => {
+    box.replaceChildren();
+    atual.valores[c.id].forEach((v, k) => {
+      const linha = el("div", "nome-linha");
+      const i = el("input"); i.value = v; i.autocomplete = "off"; i.autocapitalize = "characters"; i.id = k === 0 ? "f-" + c.id : "";
+      i.placeholder = k === 0 ? "Nome completo" : "Nome do próximo custodiado";
+      i.addEventListener("input", () => { atual.valores[c.id][k] = i.value; atualizarPrevia(); });
+      i.addEventListener("blur", () => { atual.tocados.add(c.id); validarCampo(c); });
+      linha.appendChild(i);
+      if (atual.valores[c.id].length > 1) {
+        const x = el("button", null, "Tirar"); x.type = "button";
+        x.addEventListener("click", () => { atual.valores[c.id].splice(k, 1); desenhar(); atualizarPrevia(); });
+        linha.appendChild(x);
+      }
+      box.appendChild(linha);
+    });
+  };
+  desenhar();
+  const mais = el("button", "link-btn", "+ Adicionar outro custodiado"); mais.type = "button";
+  mais.addEventListener("click", () => { atual.valores[c.id].push(""); desenhar(); box.lastChild.querySelector("input").focus(); });
+  f.append(box, mais, el("span", "hint", "Vários nomes saem assim: \"FULANO, BELTRANO e CICLANO\"."));
+  f.appendChild(Object.assign(el("span", "erro"), { hidden: true }));
+  return f;
+}
+function montarPagamento(c, f) {
+  const v = atual.valores[c.id];
+  f.appendChild(el("span", "flabel", c.rotulo));
+  const seg = el("div", "seg");
+  const formas = [["avista", "À vista"], ["parcelado", "Parcelado"], ["entrada", "Entrada + parcelas"], ["livre", "Escrever do meu jeito"]];
+  const sub = el("div"); sub.style.display = "flex"; sub.style.flexDirection = "column"; sub.style.gap = "10px";
+  const frase = el("div", "frase");
+  const campo = (rot, tipo, chave, ph) => {
+    const w = el("div", "field"); const lab = el("label", null, rot); const i = el("input");
+    i.id = "f-pag-" + chave; lab.htmlFor = i.id;
+    if (tipo === "date") i.type = "date"; else { i.inputMode = tipo === "num" ? "numeric" : "decimal"; if (ph) i.placeholder = ph; }
+    i.value = v[chave] || "";
+    i.addEventListener("input", () => { v[chave] = i.value; atualizarFrase(); atualizarPrevia(); });
+    i.addEventListener("blur", () => { atual.tocados.add(c.id); if (tipo === "money") { const n = L.lerValor(i.value); if (!isNaN(n)) { i.value = L.reais(n).replace("R$ ", ""); v[chave] = i.value; } } validarCampo(c); });
+    w.append(lab, i); return w;
+  };
+  const desenhar = () => {
+    seg.replaceChildren();
+    formas.forEach(([k, rot]) => {
+      const b = el("button", null, rot); b.type = "button"; b.setAttribute("aria-pressed", String(v.forma === k));
+      b.addEventListener("click", () => { v.forma = k; desenhar(); atualizarPrevia(); });
+      seg.appendChild(b);
+    });
+    sub.replaceChildren();
+    if (v.forma === "avista") sub.appendChild(campo("Data do pagamento", "date", "dataPagamento"));
+    if (v.forma === "parcelado") { const g = el("div", "grid2"); g.append(campo("Nº de parcelas", "num", "parcelas", "Ex.: 12"), campo("1º vencimento", "date", "primeiroVencimento")); sub.appendChild(g); }
+    if (v.forma === "entrada") {
+      const g1 = el("div", "grid2"); g1.append(campo("Valor da entrada (R$)", "money", "entrada", "2.000,00"), campo("Data da entrada", "date", "dataEntrada"));
+      const g2 = el("div", "grid2"); g2.append(campo("Nº de parcelas do restante", "num", "parcelas", "Ex.: 4"), campo("1º vencimento", "date", "primeiroVencimento"));
+      sub.append(g1, g2);
+    }
+    if (v.forma === "livre") {
+      const w = el("div", "field"); const lab = el("label", null, "Como vai ser pago"); const t = el("textarea"); t.id = "f-pag-texto"; lab.htmlFor = t.id;
+      t.rows = 3; t.value = v.texto || ""; t.placeholder = "Ex.: O valor total é de R$ 3.000,00 (três mil reais), pago metade agora e metade após a audiência.";
+      t.addEventListener("input", () => { v.texto = t.value; atualizarFrase(); atualizarPrevia(); });
+      w.append(lab, t, el("span", "hint", "Esse texto entra no contrato exatamente como você escrever."));
+      sub.appendChild(w);
+    }
+    atualizarFrase();
+  };
+  const atualizarFrase = () => { const r = fraseOuErro(); frase.textContent = r.frase ? "No contrato sai: " + r.frase : r.erro; frase.style.color = r.frase ? "" : "var(--muted)"; };
+  desenhar();
+  f.append(seg, sub, frase, Object.assign(el("span", "erro"), { hidden: true }));
+  return f;
+}
+// Payment sentence from the form, or why it can't be written yet.
+function fraseOuErro() {
+  const v = atual.valores.pagamento, valor = L.lerValor(atual.valores.valor);
+  if (!v) return { erro: "" };
+  if (v.forma === "livre") return (v.texto || "").trim() ? { frase: v.texto.trim() } : { erro: "Escreva como vai ser pago." };
+  if (isNaN(valor)) return { erro: "Preencha o valor do contrato para montar a frase." };
+  if (v.forma === "avista") return v.dataPagamento ? { frase: L.frasePagamento({ forma: "avista", valor, dataPagamento: v.dataPagamento }) } : { erro: "Escolha a data do pagamento." };
+  const n = Math.floor(Number(v.parcelas));
+  if (!(n >= 1 && n <= 120)) return { erro: "Informe o número de parcelas." };
+  if (!v.primeiroVencimento) return { erro: "Escolha a data do 1º vencimento." };
+  if (v.forma === "parcelado") return { frase: L.frasePagamento({ forma: "parcelado", valor, parcelas: n, primeiroVencimento: v.primeiroVencimento }) };
+  const entrada = L.lerValor(v.entrada);
+  if (isNaN(entrada)) return { erro: "Informe o valor da entrada." };
+  if (entrada >= valor) return { erro: "A entrada precisa ser menor que o valor total." };
+  if (!v.dataEntrada) return { erro: "Escolha a data da entrada." };
+  return { frase: L.frasePagamento({ forma: "entrada", valor, entrada, dataEntrada: v.dataEntrada, parcelas: n, primeiroVencimento: v.primeiroVencimento }) };
+}
+
+// ---------- validation ----------
+function erroDe(c) {
+  const v = atual.valores[c.id];
+  if (c.tipo === "nomes") return v.map((s) => s.trim()).filter(Boolean).length ? "" : "Informe pelo menos um nome.";
+  if (c.tipo === "pagamento") return fraseOuErro().erro || "";
+  if (c.tipo === "genero") return v ? "" : "Escolha masculino ou feminino.";
+  const s = String(v || "").trim();
+  if (!s) return c.opcional ? "" : "Preencha este campo.";
+  if (c.tipo === "cpf" && !L.cpfValido(s)) return "Este CPF não é válido. Confira os números.";
+  if (c.tipo === "telefone" && L.soDigitos(s).length < 10) return "Informe o celular com DDD.";
+  if (c.tipo === "valor" && isNaN(L.lerValor(s))) return "Escreva o valor assim: 2.000,00";
+  if (c.tipo === "nome" && s.split(/\s+/).length < 2) return "Informe o nome completo.";
+  return "";
+}
+function validarCampo(c, forcar) {
+  const f = $("form").querySelector('[data-campo="' + c.id + '"]'); if (!f) return "";
+  const msg = erroDe(c), mostrar = !!msg && (forcar || atual.tocados.has(c.id));
+  const e = f.querySelector(".erro"); if (e) { e.textContent = msg; e.hidden = !mostrar; }
+  f.querySelectorAll("input, textarea, select").forEach((i) => i.classList.toggle("invalido", mostrar && c.tipo !== "pagamento"));
+  return msg;
+}
+function validarTudo() {
+  let primeiro = null;
+  atual.modelo.grupos.forEach(([, campos]) => campos.forEach((c) => { if (validarCampo(c, true) && !primeiro) primeiro = c; }));
+  return primeiro;
+}
+
+// ---------- values for the document ----------
+function dadosDoDocumento() {
+  const v = atual.valores, e = atual.estado, d = {};
+  atual.modelo.grupos.forEach(([, campos]) => campos.forEach((c) => {
+    const x = v[c.id];
+    if (c.tipo === "nome") d[c.id] = maiusc(x);
+    else if (c.tipo === "cpf") d[c.id] = L.soDigitos(x).length === 11 ? L.formatarCpf(x) : String(x || "").trim();
+    else if (c.tipo === "telefone") d[c.id] = L.formatarTelefone(x);
+    else if (c.tipo === "valor") { const n = L.lerValor(x); d[c.id] = isNaN(n) ? "" : L.reaisCompleto(n); }
+    else if (c.tipo === "data") d[c.id] = x ? L.dataCurta(x) : "";
+    else if (c.tipo === "nomes") d[c.id] = L.listaNomes(x.map(maiusc));
+    else if (c.tipo === "pagamento") d[c.id] = fraseOuErro().frase || "";
+    else if (c.tipo === "genero") d[c.id] = x;
+    else d[c.id] = String(x || "").trim();
+  }));
+  if (v.data) d.data_extenso = L.dataExtenso(v.data);
+  // words that agree with each person's gender (only when chosen, so the preview shows what is missing)
+  const conc = L.concordancia(v.contratante_genero, v.custodiado_genero, v.autuado_genero);
+  Object.keys(conc).forEach((k) => { const g = { c: v.contratante_genero, u: v.custodiado_genero, a: v.autuado_genero }[k[0].toLowerCase()]; if (g) d[k] = conc[k]; });
+  if ("autuado_pai" in d && !d.autuado_pai) d.autuado_pai = "NÃO CONSTA";
+  d.oab_uf = e.oab.uf; d.oab_num = e.oab.num; d.local = e.local; d.local_recibo = e.localRecibo;
+  return d;
+}
+
+// ---------- preview (from the same layout used for the PDF) ----------
+function atualizarPrevia() {
+  if (!atual) return;
+  const box = $("previa");
+  if (!atual.arquivos) { if (!box.childElementCount) box.appendChild(el("p", null, "Carregando o modelo…")); return; }
+  const d = dadosDoDocumento();
+  box.replaceChildren();
+  const runsHtml = (p, alvo) => {
+    const listas = [];
+    (p.runs || []).forEach((r) => listas.push(r));
+    // expand name lists
+    const runs = [];
+    for (let i = 0; i < listas.length; i++) {
+      const m = listas[i].x.match(/\{#([a-z_]+)\}/);
+      if (!m) { runs.push(listas[i]); continue; }
+      let j = i; while (j < listas.length && !listas[j].x.includes("{/" + m[1] + "}")) j++;
+      const bloco = listas.slice(i, j + 1).map((x) => ({ ...x, x: x.x.replace("{#" + m[1] + "}", "").replace("{/" + m[1] + "}", "") }));
+      const itens = d[m[1]] && d[m[1]].length && d[m[1]].some((it) => it.nome) ? d[m[1]] : [{ nome: "{nome}", sep: "" }];
+      itens.forEach((it) => bloco.forEach((x) => runs.push({ ...x, x: x.x.replace(/\{(nome|sep)\}/g, (q, k) => (it[k] != null ? it[k] : q)), lista: true })));
+      i = j;
+    }
+    runs.forEach((r) => {
+      r.x.split(/(\{[A-Za-z_]+\})/).forEach((parte) => {
+        if (!parte) return;
+        const m = parte.match(/^\{([A-Za-z_]+)\}$/);
+        let span;
+        if (m) { const val = d[m[1]]; span = el("span", val ? "campo" : "falta", val ? String(val) : "[" + m[1].replace(/_/g, " ") + "]"); }
+        else span = el("span", r.lista && !/^[,\s.e]+$/.test(parte) && r.b ? "campo" : null, parte);
+        if (r.b) span.style.fontWeight = "700"; if (r.i) span.style.fontStyle = "italic"; if (r.u) span.style.textDecoration = "underline";
+        if (r.c) span.style.color = r.c;
+        alvo.appendChild(span);
+      });
+    });
+  };
+  const par = (p) => {
+    if (!(p.runs || []).length) return el("div", "vazio");
+    const e = el("p"); e.style.textAlign = p.a === "justify" ? "justify" : p.a;
+    if (p.num) e.appendChild(document.createTextNode(p.num + "  "));
+    runsHtml(p, e); return e;
+  };
+  atual.arquivos.layout.blocks.forEach((b) => {
+    if (b.t === "pb") { box.appendChild(el("div", "pb")); return; }
+    if (b.t === "tbl") { const g = el("div", "colunas"); b.cols.forEach((col) => { const c = el("div"); col.forEach((p) => c.appendChild(par(p))); g.appendChild(c); }); box.appendChild(g); return; }
+    box.appendChild(par(b));
+  });
+}
+
+// ---------- downloads ----------
+function nomeArquivo(ext) {
+  const d = dadosDoDocumento();
+  const quem = d.contratante_nome || d.autuado_nome || d.custodiado_nome || (d.custodiados && d.custodiados[0] && d.custodiados[0].nome) || "";
+  // No accents or long dashes in file names: some phones rename such downloads to "download".
+  return (atual.modelo.titulo + " " + atual.estado.id + (quem ? " - " + quem : ""))
+    .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[—–]/g, "-")
+    .replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() + "." + ext;
+}
+function baixar(blob, nome) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+}
+async function gerar(tipo) {
+  const msg = $("acoes-msg");
+  const faltando = validarTudo();
+  if (faltando) {
+    msg.className = "msg bad"; msg.textContent = "Confira o campo \"" + faltando.rotulo + "\".";
+    const alvo = $("form").querySelector('[data-campo="' + faltando.id + '"]'); if (alvo) alvo.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  if (!atual.arquivos) { msg.className = "msg bad"; msg.textContent = "O modelo ainda está carregando ou não foi enviado."; return; }
+  const btn = $(tipo === "pdf" ? "btn-pdf" : "btn-word"); const rot = btn.textContent;
+  btn.disabled = true; btn.textContent = "Gerando…"; msg.className = "msg"; msg.textContent = "Montando o documento…";
+  try {
+    const d = dadosDoDocumento(); d.__titulo = atual.modelo.titulo;
+    if (tipo === "word") {
+      await carregarScript(LIB.pizzip); await carregarScript(LIB.docxtemplater);
+      const docx = new window.docxtemplater(new PizZip(atual.arquivos.docx, { base64: true }), { paragraphLoop: true, linebreaks: true, nullGetter: () => "" });
+      docx.render(d);
+      baixar(docx.getZip().generate({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), nomeArquivo("docx"));
+    } else {
+      await carregarScript(LIB.pdfmake); await carregarScript(LIB.pdf);
+      const blob = await PdfModelo.gerarPdf(atual.arquivos.layout, d, atual.arquivos.fundos, atual.arquivos.layout.area);
+      baixar(blob, nomeArquivo("pdf"));
+    }
+    msg.textContent = (tipo === "pdf" ? "PDF" : "Word") + " baixado: " + nomeArquivo(tipo === "pdf" ? "pdf" : "docx");
+  } catch (e) {
+    console.error(e);
+    msg.className = "msg bad"; msg.textContent = "Não consegui gerar o documento. Verifique a internet e tente de novo.";
+  } finally { btn.disabled = false; btn.textContent = rot; }
+}
+$("btn-pdf").addEventListener("click", () => gerar("pdf"));
+$("btn-word").addEventListener("click", () => gerar("word"));
+
+// ---------- menu ----------
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").open = false; });
+$("btn-modelos").addEventListener("click", () => { $("menu").open = false; $("painel-modelos").hidden = false; $("painel-modelos").scrollIntoView({ behavior: "smooth" }); });
+$("arquivo-pacote").addEventListener("change", async (ev) => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if (!f) return;
+  try { await enviarPacote(f); toast("Modelos atualizados."); }
+  catch (e) { console.error(e); $("pacote-status").textContent = e && e.code === "permission-denied" ? "Só os responsáveis podem atualizar os modelos." : "Não consegui enviar os modelos. Tente de novo."; }
+});
+
+// ---------- auth ----------
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
+function loginErro(e) {
+  const msgs = { "auth/unauthorized-domain": "Este endereço ainda não foi autorizado no Firebase.", "auth/network-request-failed": "Sem internet. Verifique a conexão." };
+  $("login-err").textContent = msgs[e && e.code] || "Não consegui entrar. Tente de novo."; $("login-err").hidden = false;
+}
+$("btn-login").addEventListener("click", async () => {
+  $("login-err").hidden = true;
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) { try { await signInWithRedirect(auth, provider); } catch (e2) { loginErro(e2); } }
+    else if (!(e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"))) loginErro(e);
+  }
+});
+getRedirectResult(auth).catch(loginErro);
+$("btn-logout").addEventListener("click", () => signOut(auth));
+onAuthStateChanged(auth, (user) => {
+  usuario = user;
+  if (user) {
+    $("login").hidden = true; $("app").hidden = false;
+    $("user-email").textContent = user.email;
+    $("btn-modelos").hidden = false;
+    verDisponiveis();
+  } else {
+    fecharModelo(); $("app").hidden = true; $("login").hidden = false;
+  }
+});
+
+try { const s = localStorage.getItem("documentos-uf"); if (C.ESTADOS.some((e) => e.id === s)) estadoAtual = s; } catch (e) {}
+renderTabs(); renderLista();
+// (no offline worker in the test site)
+</script>
+</body>
+</html>

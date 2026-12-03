@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#23407a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cobranças">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>html{color-scheme:light}body{margin:0;font:14px/1.4 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="../tema.css">
+<script>
+// Test office system: shared light/dark choice (dark by default) and "inside the menu" flag.
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+  window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
+})();
+</script>
+<title>Cobranças do Escritório</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: alert band for today on top, KPI strip, then two columns (agenda | contratos) that stack on phones. */
+:root {
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --ink: #18202e;
+  --muted: #5d6677;
+  --line: #dde1e8;
+  --accent: #23407a;
+  --accent-soft: #e5ebf6;
+  --ok: #1d7a4d;
+  --ok-soft: #e2f3ea;
+  --warn: #9a6200;
+  --warn-soft: #fbf0d9;
+  --bad: #b3261e;
+  --bad-soft: #fbe5e3;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151d; --surface: #1a202b; --ink: #e7eaf0; --muted: #9aa3b4; --line: #2c3442;
+    --accent: #8fb0ef; --accent-soft: #223152; --ok: #5ccf94; --ok-soft: #173326;
+    --warn: #e9b44c; --warn-soft: #3a2e14; --bad: #ff8a80; --bad-soft: #42201e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151d; --surface: #1a202b; --ink: #e7eaf0; --muted: #9aa3b4; --line: #2c3442;
+  --accent: #8fb0ef; --accent-soft: #223152; --ok: #5ccf94; --ok-soft: #173326;
+  --warn: #e9b44c; --warn-soft: #3a2e14; --bad: #ff8a80; --bad-soft: #42201e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 24px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; font-weight: 600; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+header .date { color: var(--muted); margin-top: 2px; }
+
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button.small { padding: 4px 10px; font-size: 0.85rem; }
+button.danger { color: var(--bad); }
+button.danger.confirm { background: var(--bad); color: var(--surface); border-color: var(--bad); }
+button:disabled { opacity: 0.5; cursor: default; }
+
+.today { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.today.clear { border-left-color: var(--ok); }
+.today.late { border-left-color: var(--bad); }
+.today-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.kpi .v { font-family: var(--f-num); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.kpi .s { font-size: 0.82rem; color: var(--muted); }
+@media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+
+.rows { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .who { font-weight: 600; overflow-wrap: anywhere; }
+.row .meta { font-size: 0.85rem; color: var(--muted); }
+.row .right { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.group-label { padding-top: 12px; }
+
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.info { background: var(--accent-soft); color: var(--accent); }
+
+.search { flex: 1 1 200px; min-width: 0; }
+input, textarea, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; }
+textarea { resize: vertical; min-height: 64px; }
+
+.contract { border-top: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.contract:first-child { border-top: 0; }
+.c-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; }
+.c-name { font-family: var(--f-display); font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
+.c-sub { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.bar { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--ok); }
+.obs { font-size: 0.88rem; background: var(--bg); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.c-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sched { overflow-x: auto; }
+.sched table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.sched th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.sched td { padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+
+.empty { padding: 20px 4px; color: var(--muted); text-align: center; }
+
+dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--ink); width: min(560px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(10, 14, 22, 0.5); }
+dialog form { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 0.85rem; font-weight: 600; }
+.hint { font-size: 0.78rem; color: var(--muted); }
+.form-err { color: var(--bad); font-size: 0.88rem; }
+fieldset.entrada { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+fieldset.entrada legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; cursor: pointer; }
+.check input { width: auto; }
+input.readout { background: var(--bg); border-style: dashed; cursor: default; font-family: var(--f-num); font-weight: 500; font-size: 1.05rem; pointer-events: none; }
+.resumo { background: var(--accent-soft); color: var(--ink); border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; line-height: 1.6; }
+.resumo:empty { display: none; }
+.resumo.bad { background: var(--bad-soft); color: var(--bad); }
+.money-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.88rem; }
+.money-line b { font-family: var(--f-num); font-weight: 500; font-variant-numeric: tabular-nums; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 20; max-width: calc(100vw - 32px); }
+.status { font-size: 0.88rem; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .bar > span { transition: width 0.3s ease; } }
+
+.login { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding-block: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px; width: min(400px, 100%); display: flex; flex-direction: column; gap: 16px; text-align: center; }
+.login-card img { width: 72px; height: 72px; margin: 0 auto; border-radius: 16px; }
+.login-card p { margin: 0; color: var(--muted); }
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; padding: 12px 16px; }
+.btn-google svg { width: 18px; height: 18px; }
+.head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.user-email { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Menu "⋯" */
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 4px 14px; font-size: 1.3rem; line-height: 1.4; user-select: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(10,14,22,.18); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 230px; z-index: 30; }
+.menu-pop button { text-align: left; border-color: transparent; padding: 10px 12px; }
+.menu-pop button:hover { background: var(--bg); }
+.menu-pop .user-email { padding: 8px 12px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 640px) {
+  input, textarea, select { font-size: 16px; }
+  .wrap { gap: 14px; padding-block: 14px 110px; }
+  header { flex-wrap: nowrap; align-items: center; }
+  header > div:first-child { min-width: 0; }
+  h1 { font-size: 1.2rem; }
+  header .date { font-size: 0.82rem; }
+  #btn-new { position: fixed; z-index: 15; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    border-radius: 999px; padding: 14px 22px; font-size: 1rem; box-shadow: 0 8px 24px rgba(10,14,22,.28); }
+  .today, .panel { padding: 14px; border-radius: 14px; }
+  .kpis { gap: 10px; }
+  .kpi { padding: 12px; }
+  .kpi .v { font-size: 1.05rem; }
+  .kpi .s { font-size: 0.75rem; }
+
+  /* Linhas de cobrança: nome em cima, valor e situação, botões embaixo */
+  .row { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 0; }
+  .row .who { font-size: 0.95rem; }
+  .row .right { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+  .row .right .num { font-size: 1.05rem; font-weight: 500; }
+  .row .right .pill { justify-self: end; }
+  .row .right button { padding: 10px 8px; font-size: 0.9rem; }
+  .row .right button:only-of-type { grid-column: 1 / -1; }
+
+  .panel-head .search, .panel-head select { flex: 1 1 100%; width: 100% !important; }
+
+  /* Cartões de contrato */
+  .c-top { grid-template-columns: minmax(0, 1fr); }
+  .c-top > div:last-child { text-align: left !important; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .c-top > div:last-child .num { font-size: 1.05rem; }
+  .c-actions button { flex: 1 1 0; padding: 10px 6px; }
+
+  /* Formulário em tela cheia */
+  dialog { width: 100vw; max-width: 100vw; height: 100%; max-height: 100%; margin: 0; border: 0; border-radius: 0; }
+  dialog form { min-height: 100%; padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+  .dlg-actions { position: sticky; bottom: 0; margin-top: auto; background: var(--surface); border-top: 1px solid var(--line);
+    margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .dlg-actions button { flex: 1 1 0; padding: 12px; }
+}
+
+/* Linhas empilhadas sempre que a coluna for estreita (celular ou coluna lateral no computador) */
+.today, .panel { container-type: inline-size; }
+@container (max-width: 560px) {
+  .row { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 0; }
+  .row .right { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; justify-content: stretch; }
+  .row .right .num { font-size: 1.05rem; font-weight: 500; }
+  .row .right .pill { justify-self: end; }
+  .row .right button { padding: 9px 8px; }
+  .row .right button:only-of-type { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+
+
+
+<div class="login" id="login" hidden>
+  <div class="login-card">
+    <img src="icon-192.png" alt="">
+    <h1>Cobranças do Escritório</h1>
+    <p>Entre com a sua conta Google. Cada pessoa tem os seus próprios contratos, que só ela vê.</p>
+    <button class="btn-google" id="btn-login" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Entrar com Google
+    </button>
+    <div class="form-err" id="login-err" hidden></div>
+  </div>
+</div>
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1>Cobranças do Escritório</h1>
+      <div class="date" id="today-label"></div>
+    </div>
+    <div class="head-actions">
+      <button class="primary" id="btn-new" type="button">+ Novo contrato</button>
+      <details class="menu" id="menu">
+        <summary aria-label="Mais opções">⋯</summary>
+        <div class="menu-pop">
+          <span class="user-email" id="user-email"></span>
+          <button type="button" id="btn-export">Baixar planilha</button>
+          <button type="button" id="btn-import">Importar contratos</button>
+          <button type="button" id="btn-logout">Sair</button>
+        </div>
+      </details>
+      <input type="file" id="file-import" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div class="status" id="status">Carregando contratos…</div>
+
+  <section class="today" id="today-box" aria-live="polite"></section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="cols">
+    <section class="panel">
+      <div class="panel-head"><h2>Próximos vencimentos</h2><span class="label">30 dias</span></div>
+      <div class="rows" id="agenda"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Contratos</h2>
+        <input class="search" id="search" type="search" placeholder="Buscar cliente, contratante ou processo">
+        <select id="filter" style="width:auto">
+          <option value="abertos">Em aberto</option>
+          <option value="atraso">Com atraso</option>
+          <option value="quitados">Quitados</option>
+          <option value="todos">Todos</option>
+        </select>
+      </div>
+      <div id="contracts"></div>
+    </section>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form id="form" novalidate>
+    <h2 id="dlg-title">Novo contrato</h2>
+    <div class="field"><label for="f-cliente">Nome do cliente</label><input id="f-cliente" required autocomplete="off"></div>
+    <div class="grid2">
+      <div class="field"><label for="f-contratante">Nome do contratante</label><input id="f-contratante" autocomplete="off" placeholder="Quem contratou e paga"><span class="hint">Deixe em branco se for o próprio cliente.</span></div>
+      <div class="field"><label for="f-parentesco">Grau de parentesco</label><input id="f-parentesco" list="lista-parentesco" autocomplete="off" placeholder="Ex.: Mãe"><span class="hint">Escolha da lista ou escreva.</span></div>
+    </div>
+    <datalist id="lista-parentesco">
+      <option value="Próprio cliente"></option><option value="Mãe"></option><option value="Pai"></option><option value="Filho(a)"></option><option value="Cônjuge"></option><option value="Companheiro(a)"></option><option value="Irmão(ã)"></option><option value="Avô / Avó"></option><option value="Neto(a)"></option><option value="Tio(a)"></option><option value="Sobrinho(a)"></option><option value="Primo(a)"></option><option value="Genro / Nora"></option><option value="Sogro(a)"></option><option value="Amigo(a)"></option><option value="Empresa"></option>
+    </datalist>
+    <div class="grid2">
+      <div class="field"><label for="f-processo">Processo / assunto</label><input id="f-processo" placeholder="Ex.: Ação trabalhista" autocomplete="off"></div>
+      <div class="field"><label for="f-telefone">Telefone (WhatsApp)</label><input id="f-telefone" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="off"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="f-total">Valor total do contrato (R$)</label><input id="f-total" inputmode="decimal" placeholder="10.000,00"></div>
+      <div class="field"><label for="f-japago">Já pago antes, sem a entrada (R$)</label><input id="f-japago" inputmode="decimal" placeholder="0,00"><span class="hint">Para processos que já estão rolando. Deixe em branco se for novo.</span></div>
+    </div>
+    <fieldset class="entrada">
+      <legend>Entrada</legend>
+      <div class="grid2">
+        <div class="field"><label for="f-entrada">Valor da entrada (R$)</label><input id="f-entrada" inputmode="decimal" placeholder="2.000,00"></div>
+        <div class="field"><label for="f-entrada-data">Data da entrada</label><input id="f-entrada-data" type="date"></div>
+      </div>
+      <label class="check"><input id="f-entrada-paga" type="checkbox"> A entrada já foi paga</label>
+    </fieldset>
+    <div class="grid2">
+      <div class="field"><label for="f-valor">Valor de cada parcela (R$)</label><input id="f-valor" inputmode="decimal" placeholder="500,00"></div>
+      <div class="field"><label for="f-parcelas">Parcelas que faltam pagar</label><input id="f-parcelas" class="readout" readonly tabindex="-1" aria-readonly="true" placeholder="—"><span class="hint">Calculado pelo valor da parcela.</span></div>
+    </div>
+    <div class="field"><label for="f-data">Vencimento da próxima parcela</label><input id="f-data" type="date"><span class="hint" id="dia-hint">As seguintes vencem no mesmo dia, todo mês.</span></div>
+    <div class="resumo num" id="f-resumo" aria-live="polite"></div>
+    <div class="field"><label for="f-obs">Observação</label><textarea id="f-obs" placeholder="Ex.: paga por Pix, combinou desconto…"></textarea></div>
+    <div class="form-err" id="form-err" hidden></div>
+    <div class="dlg-actions">
+      <button type="button" id="btn-cancel">Cancelar</button>
+      <button type="submit" class="primary" id="btn-save">Salvar contrato</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const money = (v) => BRL.format(Number(v) || 0);
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+  let db = null;
+  let contratos = [];   // [{id, ...data}]
+  let editingId = null;
+  let confirmDelete = null;
+
+  // ---------- dates ----------
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function isoLocal(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayIso() { return isoLocal(new Date()); }
+  function parseIso(s) { const [y, m, d] = s.split("-").map(Number); return { y, m, d }; }
+  function addMonths(iso, k) {
+    const { y, m, d } = parseIso(iso);
+    const total = (m - 1) + k;
+    const ny = y + Math.floor(total / 12), nm = ((total % 12) + 12) % 12;
+    const last = new Date(ny, nm + 1, 0).getDate();
+    return ny + "-" + pad(nm + 1) + "-" + pad(Math.min(d, last));
+  }
+  function fmtDate(iso) { const { y, m, d } = parseIso(iso); return pad(d) + "/" + pad(m) + "/" + y; }
+  function fmtShort(iso) { const { m, d } = parseIso(iso); return pad(d) + " " + MESES[m - 1]; }
+  function daysBetween(a, b) {
+    const A = parseIso(a), B = parseIso(b);
+    return Math.round((Date.UTC(B.y, B.m - 1, B.d) - Date.UTC(A.y, A.m - 1, A.d)) / 86400000);
+  }
+
+  // ---------- money parsing ----------
+  function parseMoney(s) {
+    s = String(s || "").replace(/[R$\s]/g, "");
+    if (!s) return NaN;
+    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+    return Number(s);
+  }
+  function moneyInput(v) { return (Math.round(v * 100) / 100).toFixed(2).replace(".", ","); }
+
+  // ---------- installments ----------
+  // The entrada is item n = 0 (paid flag stored as pagas["0"]); parcelas are 1..N.
+  function parcelasDe(c) {
+    const out = [];
+    const pagas = c.pagas || {};
+    const hoje = todayIso();
+    const status = (venc, paga) => paga ? "paga" : venc === hoje ? "hoje" : venc < hoje ? "atrasada" : "futura";
+    const ent = Number(c.valorEntrada) || 0;
+    if (ent > 0) {
+      const venc = c.dataEntrada || c.primeiroVencimento;
+      const paga = pagas["0"] || null;
+      out.push({ n: 0, venc, paga, st: status(venc, paga), valor: ent, c });
+    }
+    for (let i = 1; i <= c.parcelas; i++) {
+      const venc = addMonths(c.primeiroVencimento, i - 1);
+      const paga = pagas[String(i)] || null;
+      out.push({ n: i, venc, paga, st: status(venc, paga), valor: Number(c.valorParcela) || 0, c });
+    }
+    return out;
+  }
+  // Installments paid before the contract was registered: valorJaPago / valorParcela.
+  function anterioresDe(c) { const j = Number(c.valorJaPago) || 0, v = Number(c.valorParcela) || 0; return j > 0 && v > 0 ? Math.round(j / v) : 0; }
+  function totalParc(c) { return anterioresDe(c) + c.parcelas; }
+  function numParc(p) { return p.n + anterioresDe(p.c); }
+  function contratanteTxt(c) { return c.contratante ? c.contratante + (c.parentesco ? " (" + c.parentesco + ")" : "") : (c.parentesco && c.parentesco !== "Próprio cliente" ? c.parentesco : ""); }
+  function rotulo(p) { return p.n === 0 ? "Entrada" : "Parcela " + numParc(p) + "/" + totalParc(p.c); }
+  function resumoDe(c, ps) {
+    const jaPago = Number(c.valorJaPago) || 0;
+    const pago = jaPago + ps.filter((p) => p.paga).reduce((s, p) => s + p.valor, 0);
+    const falta = ps.filter((p) => !p.paga).reduce((s, p) => s + p.valor, 0);
+    return { pago, falta };
+  }
+
+  // ---------- render ----------
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function pill(st, venc) {
+    const hoje = todayIso();
+    if (st === "paga") return el("span", "pill ok", "Paga");
+    if (st === "hoje") return el("span", "pill warn", "Vence hoje");
+    if (st === "atrasada") { const d = daysBetween(venc, hoje); return el("span", "pill bad", d === 1 ? "1 dia de atraso" : d + " dias de atraso"); }
+    const d = daysBetween(hoje, venc);
+    return el("span", "pill info", d === 1 ? "Amanhã" : "Em " + d + " dias");
+  }
+
+  function payButton(p) {
+    const b = el("button", "small", p.paga ? "Desfazer" : "Marcar paga");
+    b.type = "button";
+    if (!p.paga) b.classList.add("primary");
+    b.addEventListener("click", () => togglePaga(p.c.id, p.n));
+    return b;
+  }
+
+  function copyMsgButton(p) {
+    const b = el("button", "small", "Copiar mensagem");
+    b.type = "button";
+    b.title = "Copia um texto de cobrança para colar no WhatsApp";
+    b.addEventListener("click", () => {
+      const nome = (p.c.contratante || p.c.cliente || "").split(" ")[0];
+      const ref = p.c.contratante ? (p.c.processo ? p.c.processo + " de " + p.c.cliente : "o processo de " + p.c.cliente) : (p.c.processo || "seus honorários");
+      const qual = p.n === 0 ? "da entrada" : "da parcela " + numParc(p) + "/" + totalParc(p.c);
+      const txt = "Olá, " + nome + "! Tudo bem? Passando para lembrar " + qual +
+        " referente a " + ref + ", no valor de " + money(p.valor) +
+        ", com vencimento em " + fmtDate(p.venc) + ". Qualquer dúvida, estou à disposição.";
+      const done = () => toast("Mensagem copiada. Cole no WhatsApp do cliente.");
+      try {
+        navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
+      } catch (e) { fallbackCopy(txt, done); }
+    });
+    return b;
+  }
+  function fallbackCopy(txt, done) {
+    const ta = document.createElement("textarea");
+    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    if (ok) done(); else toast("Não consegui copiar. Selecione o texto manualmente.");
+  }
+
+  function parcelaRow(p, opts) {
+    const row = el("div", "row");
+    const left = el("div");
+    left.appendChild(el("div", "who", p.c.cliente));
+    const meta = (opts && opts.showDate ? fmtShort(p.venc) + " · " : "") + rotulo(p) +
+      (contratanteTxt(p.c) ? " · Contratante: " + contratanteTxt(p.c) : "") +
+      (p.c.processo ? " · " + p.c.processo : "") + (p.c.telefone ? " · " + p.c.telefone : "");
+    left.appendChild(el("div", "meta", meta));
+    const right = el("div", "right");
+    right.appendChild(el("span", "num", money(p.valor)));
+    right.appendChild(pill(p.st, p.venc));
+    if (opts && opts.copy && p.c.telefone) right.appendChild(copyMsgButton(p));
+    right.appendChild(payButton(p));
+    row.append(left, right);
+    return row;
+  }
+
+  function render() {
+    const hoje = todayIso();
+    const todas = contratos.flatMap(parcelasDe);
+    const deHoje = todas.filter((p) => p.st === "hoje");
+    const atrasadas = todas.filter((p) => p.st === "atrasada").sort((a, b) => a.venc.localeCompare(b.venc));
+
+    // Today box
+    const box = $("today-box");
+    box.replaceChildren();
+    box.className = "today" + (deHoje.length ? "" : atrasadas.length ? " late" : " clear");
+    const head = el("div", "today-head");
+    const h = el("h2", null, deHoje.length ? (deHoje.length === 1 ? "1 cobrança vence hoje" : deHoje.length + " cobranças vencem hoje")
+      : "Nenhuma cobrança vence hoje");
+    head.appendChild(h);
+    if (deHoje.length) head.appendChild(el("span", "num", money(deHoje.reduce((s, p) => s + p.valor, 0))));
+    box.appendChild(head);
+    if (deHoje.length) { const r = el("div", "rows"); deHoje.forEach((p) => r.appendChild(parcelaRow(p, { copy: true }))); box.appendChild(r); }
+    if (atrasadas.length) {
+      box.appendChild(el("div", "label group-label", "Em atraso (" + atrasadas.length + ")"));
+      const r = el("div", "rows"); atrasadas.forEach((p) => r.appendChild(parcelaRow(p, { showDate: true, copy: true }))); box.appendChild(r);
+    }
+    if (!deHoje.length && !atrasadas.length) box.appendChild(el("div", "muted", contratos.length ? "Tudo em dia. Os próximos vencimentos estão abaixo." : "Cadastre o primeiro contrato no botão \"+ Novo contrato\"."));
+
+    // KPIs
+    const mes = hoje.slice(0, 7);
+    const doMes = todas.filter((p) => p.venc.slice(0, 7) === mes);
+    const recebidoMes = todas.filter((p) => p.paga && p.paga.slice(0, 7) === mes).reduce((s, p) => s + p.valor, 0);
+    const aReceberMes = doMes.filter((p) => !p.paga).reduce((s, p) => s + p.valor, 0);
+    const emAtraso = atrasadas.reduce((s, p) => s + p.valor, 0);
+    const emAberto = todas.filter((p) => !p.paga).reduce((s, p) => s + p.valor, 0);
+    const kpis = [
+      ["A receber em " + MESES[Number(mes.slice(5)) - 1], money(aReceberMes), doMes.filter((p) => !p.paga).length + " parcelas pendentes"],
+      ["Recebido no mês", money(recebidoMes), todas.filter((p) => p.paga && p.paga.slice(0, 7) === mes).length + " parcelas pagas"],
+      ["Em atraso", money(emAtraso), atrasadas.length + (atrasadas.length === 1 ? " parcela" : " parcelas")],
+      ["Total em aberto", money(emAberto), contratos.filter((c) => parcelasDe(c).some((p) => !p.paga)).length + " contratos ativos"],
+    ];
+    const k = $("kpis"); k.replaceChildren();
+    kpis.forEach(([l, v, s], i) => {
+      const d = el("div", "kpi"); d.append(el("div", "label", l), el("div", "v", v), el("div", "s", s));
+      if (i === 2 && emAtraso > 0) d.querySelector(".v").style.color = "var(--bad)";
+      k.appendChild(d);
+    });
+
+    // Agenda (next 30 days, excluding today)
+    const ag = $("agenda"); ag.replaceChildren();
+    const prox = todas.filter((p) => p.st === "futura" && daysBetween(hoje, p.venc) <= 30).sort((a, b) => a.venc.localeCompare(b.venc));
+    if (!prox.length) ag.appendChild(el("div", "empty", "Nenhum vencimento nos próximos 30 dias."));
+    prox.forEach((p) => ag.appendChild(parcelaRow(p, { showDate: true })));
+
+    renderContracts();
+  }
+
+  function renderContracts() {
+    const wrap = $("contracts"); wrap.replaceChildren();
+    const q = $("search").value.trim().toLowerCase();
+    const f = $("filter").value;
+    let list = contratos.map((c) => ({ c, ps: parcelasDe(c) }));
+    list = list.filter(({ c, ps }) => {
+      if (q && ![c.cliente, c.contratante, c.processo].join(" ").toLowerCase().includes(q)) return false;
+      const quitado = ps.every((p) => p.paga);
+      if (f === "abertos") return !quitado;
+      if (f === "quitados") return quitado;
+      if (f === "atraso") return ps.some((p) => p.st === "atrasada");
+      return true;
+    });
+    list.sort((a, b) => {
+      const na = a.ps.find((p) => !p.paga), nb = b.ps.find((p) => !p.paga);
+      return (na ? na.venc : "9999").localeCompare(nb ? nb.venc : "9999") || (a.c.cliente || "").localeCompare(b.c.cliente || "");
+    });
+    if (!list.length) {
+      wrap.appendChild(el("div", "empty", contratos.length ? "Nenhum contrato com esse filtro." : "Nenhum contrato ainda. Toque em \"+ Novo contrato\" para cadastrar o primeiro."));
+      return;
+    }
+    list.forEach(({ c, ps }) => wrap.appendChild(contractCard(c, ps)));
+  }
+
+  function contractCard(c, ps) {
+    const card = el("article", "contract");
+    const prox = ps.find((p) => !p.paga);
+    const top = el("div", "c-top");
+    const left = el("div");
+    left.appendChild(el("div", "c-name", c.cliente));
+    if (contratanteTxt(c)) left.appendChild(el("div", "c-sub", "Contratante: " + contratanteTxt(c)));
+    left.appendChild(el("div", "c-sub", [c.processo, c.telefone].filter(Boolean).join(" · ") || "Sem processo informado"));
+    const right = el("div");
+    right.style.textAlign = "right";
+    right.appendChild(el("div", "num", money(c.valorTotal)));
+    const ent = Number(c.valorEntrada) || 0;
+    right.appendChild(el("div", "c-sub", (ent > 0 ? "Entrada " + money(ent) + " + " : "") + totalParc(c) + "x de " + money(c.valorParcela)));
+    top.append(left, right);
+    card.appendChild(top);
+
+    const { pago, falta } = resumoDe(c, ps);
+    const ml = el("div", "money-line");
+    const item = (label, val, color) => { const s = el("span", null, label + " "); const b = el("b", null, money(val)); if (color) b.style.color = color; s.appendChild(b); return s; };
+    ml.append(item("Pago:", pago, "var(--ok)"), item("Falta:", falta, falta > 0 ? null : "var(--ok)"));
+    if (Number(c.valorJaPago) > 0) ml.appendChild(el("span", "muted", "(inclui " + money(c.valorJaPago) + " pagos antes do cadastro)"));
+    card.appendChild(ml);
+
+    const nParc = ps.filter((p) => p.n > 0);
+    const pagasParc = nParc.filter((p) => p.paga).length;
+    const line = el("div", "c-sub");
+    const entTxt = ent > 0 ? (c.pagas && c.pagas["0"] ? "Entrada paga · " : "Entrada pendente · ") : "";
+    const ant = anterioresDe(c);
+    line.textContent = entTxt + (ant + pagasParc) + " de " + totalParc(c) + " parcelas pagas · " +
+      (prox ? "Próxima: " + fmtDate(prox.venc) + " (" + rotulo(prox).toLowerCase() + ")" : "Quitado") +
+      " · Vence todo dia " + parseIso(c.primeiroVencimento).d;
+    card.appendChild(line);
+    const totalVal = pago + falta;
+    const bar = el("div", "bar"); const fill = el("span"); fill.style.width = (totalVal > 0 ? pago / totalVal * 100 : 0) + "%"; bar.appendChild(fill); card.appendChild(bar);
+    if (c.observacao) card.appendChild(el("div", "obs", c.observacao));
+
+    const actions = el("div", "c-actions");
+    const sched = el("div", "sched"); sched.hidden = true;
+    const bSched = el("button", "small", "Ver parcelas"); bSched.type = "button";
+    bSched.addEventListener("click", () => { sched.hidden = !sched.hidden; bSched.textContent = sched.hidden ? "Ver parcelas" : "Esconder parcelas"; });
+    const bEdit = el("button", "small", "Editar"); bEdit.type = "button";
+    bEdit.addEventListener("click", () => openForm(c));
+    const bDel = el("button", "small danger", confirmDelete === c.id ? "Confirmar exclusão" : "Excluir"); bDel.type = "button";
+    if (confirmDelete === c.id) bDel.classList.add("confirm");
+    bDel.addEventListener("click", () => {
+      if (confirmDelete === c.id) { confirmDelete = null; removeContrato(c.id); }
+      else { confirmDelete = c.id; render(); setTimeout(() => { if (confirmDelete === c.id) { confirmDelete = null; render(); } }, 5000); }
+    });
+    actions.append(bSched, bEdit, bDel);
+    card.appendChild(actions);
+
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    const trh = document.createElement("tr");
+    ["Parcela", "Vencimento", "Valor", "Situação", ""].forEach((t) => trh.appendChild(el("th", null, t)));
+    thead.appendChild(trh); table.appendChild(thead);
+    const tb = document.createElement("tbody");
+    if (ant > 0) {
+      const tr = document.createElement("tr");
+      tr.appendChild(el("td", "num", ant === 1 ? "1" : "1 a " + ant));
+      tr.appendChild(el("td", "muted", "Antes do cadastro"));
+      tr.appendChild(el("td", "num", money(c.valorJaPago)));
+      const st = el("td"); st.appendChild(el("span", "pill ok", ant === 1 ? "Paga" : "Pagas")); tr.appendChild(st);
+      tr.appendChild(el("td"));
+      tb.appendChild(tr);
+    }
+    ps.forEach((p) => {
+      const tr = document.createElement("tr");
+      tr.appendChild(el("td", "num", p.n === 0 ? "Entrada" : numParc(p) + "/" + totalParc(c)));
+      tr.appendChild(el("td", "num", fmtDate(p.venc)));
+      tr.appendChild(el("td", "num", money(p.valor)));
+      const st = el("td"); st.appendChild(pill(p.st, p.venc));
+      if (p.paga) st.appendChild(el("span", "muted", " em " + fmtDate(p.paga)));
+      tr.appendChild(st);
+      const act = el("td"); act.appendChild(payButton(p)); tr.appendChild(act);
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb); sched.appendChild(table);
+    card.appendChild(sched);
+    return card;
+  }
+
+  // ---------- writes ----------
+  function stripId(c) { const o = Object.assign({}, c); delete o.id; return o; }
+
+  async function togglePaga(id, n) {
+    if (!db) return toast("Sem conexão com o banco de dados.");
+    const c = contratos.find((x) => x.id === id); if (!c) return;
+    const body = stripId(c);
+    body.pagas = Object.assign({}, c.pagas || {});
+    if (body.pagas[String(n)]) delete body.pagas[String(n)]; else body.pagas[String(n)] = todayIso();
+    try {
+      await db.collection("contratos").doc(id).set(body);
+      toast(body.pagas[String(n)] ? (n === 0 ? "Entrada" : "Parcela " + (n + anterioresDe(c))) + " de " + c.cliente + " marcada como paga." : "Pagamento desfeito.");
+    } catch (e) { writeError(e); }
+  }
+
+  async function removeContrato(id) {
+    if (!db) return;
+    try { await db.collection("contratos").doc(id).delete(); toast("Contrato excluído."); } catch (e) { writeError(e); }
+  }
+
+  function writeError(e) {
+    const code = e && e.code;
+    if (code === "permission-denied") toast("Este e-mail não tem permissão para alterar os contratos.");
+    else if (code === "quota_exceeded") toast("O banco de dados está cheio. Exclua contratos antigos.");
+    else toast("Não consegui salvar agora. Tente de novo em instantes.");
+  }
+
+  // ---------- form ----------
+  const dlg = $("dlg");
+  function openForm(c) {
+    editingId = c ? c.id : null;
+    $("dlg-title").textContent = c ? "Editar contrato" : "Novo contrato";
+    $("f-cliente").value = c ? c.cliente : "";
+    $("f-processo").value = c ? (c.processo || "") : "";
+    $("f-contratante").value = c ? (c.contratante || "") : "";
+    $("f-parentesco").value = c ? (c.parentesco || "") : "";
+    $("f-telefone").value = c ? (c.telefone || "") : "";
+    $("f-total").value = c ? moneyInput(c.valorTotal) : "";
+    $("f-japago").value = c && Number(c.valorJaPago) > 0 ? moneyInput(c.valorJaPago) : "";
+    $("f-entrada").value = c && Number(c.valorEntrada) > 0 ? moneyInput(c.valorEntrada) : "";
+    $("f-entrada-data").value = c ? (c.dataEntrada || "") : todayIso();
+    $("f-entrada-paga").checked = c ? !!(c.pagas && c.pagas["0"]) : false;
+    $("f-parcelas").value = c ? c.parcelas : "";
+    $("f-valor").value = c ? moneyInput(c.valorParcela) : "";
+    $("f-data").value = c ? c.primeiroVencimento : addMonths(todayIso(), 1);
+    $("f-obs").value = c ? (c.observacao || "") : "";
+    $("form-err").hidden = true;
+    updateDiaHint();
+    updateResumo();
+    try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
+    $("f-cliente").focus();
+  }
+
+  const moneyOr0 = (id) => { const v = parseMoney($(id).value); return v > 0 ? v : 0; };
+  function restante() { return parseMoney($("f-total").value) - moneyOr0("f-entrada") - moneyOr0("f-japago"); }
+  function recalc() {
+    // The count is read-only: always derived from what is left divided by the installment value.
+    const r = restante(), v = parseMoney($("f-valor").value);
+    $("f-parcelas").value = r > 0 && v > 0 ? Math.min(120, Math.max(1, Math.ceil(r / v - 0.001))) : "";
+    updateResumo();
+  }
+  function updateResumo() {
+    const box = $("f-resumo");
+    const t = parseMoney($("f-total").value);
+    box.classList.remove("bad");
+    if (!(t > 0)) { box.textContent = ""; return; }
+    const ent = moneyOr0("f-entrada"), ja = moneyOr0("f-japago");
+    const r = t - ent - ja;
+    const n = Math.floor(Number($("f-parcelas").value)) || 0, v = parseMoney($("f-valor").value) || 0;
+    let txt = "Total " + money(t);
+    if (ent) txt += " − entrada " + money(ent);
+    if (ja) txt += " − já pago " + money(ja);
+    txt += " = " + money(r) + " para parcelar";
+    if (r < 0) { box.textContent = "A entrada e o valor já pago passam do valor total."; box.classList.add("bad"); return; }
+    if (n >= 1 && v > 0) {
+      txt += "\n" + n + "x de " + money(v) + " = " + money(n * v);
+      if (Math.abs(n * v - r) >= 0.05) txt += " (não fecha exato: diferença de " + money(n * v - r) + ")";
+    }
+    const pagoAgora = ja + ($("f-entrada-paga").checked ? ent : 0);
+    txt += "\nJá pago: " + money(pagoAgora) + " · Falta: " + money(t - pagoAgora);
+    if (ja > 0 && v > 0) { const a = Math.round(ja / v); txt += "\nParcelas já pagas: " + a + " · Total de parcelas: " + (a + n); }
+    box.textContent = txt;
+    box.style.whiteSpace = "pre-line";
+  }
+  function updateDiaHint() {
+    const v = $("f-data").value;
+    $("dia-hint").textContent = v ? "As seguintes vencem todo dia " + parseIso(v).d + " de cada mês." : "As seguintes vencem no mesmo dia, todo mês.";
+  }
+  ["f-total", "f-entrada", "f-japago"].forEach((id) => $(id).addEventListener("input", recalc));
+  $("f-valor").addEventListener("input", recalc);
+  $("f-entrada-paga").addEventListener("change", updateResumo);
+  $("f-data").addEventListener("input", updateDiaHint);
+  $("btn-new").addEventListener("click", () => openForm(null));
+  $("btn-cancel").addEventListener("click", () => dlg.close());
+
+  $("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const err = (m) => { $("form-err").textContent = m; $("form-err").hidden = false; };
+    const cliente = $("f-cliente").value.trim();
+    const total = parseMoney($("f-total").value);
+    const n = Math.floor(Number($("f-parcelas").value));
+    const valor = parseMoney($("f-valor").value);
+    const data = $("f-data").value;
+    if (!cliente) return err("Informe o nome do cliente.");
+    const entrada = moneyOr0("f-entrada"), jaPago = moneyOr0("f-japago");
+    const dataEntrada = $("f-entrada-data").value;
+    const entradaPaga = $("f-entrada-paga").checked;
+    if (!(total > 0)) return err("Informe o valor total, por exemplo 10.000,00.");
+    if (entrada + jaPago > total + 0.001) return err("A entrada e o valor já pago passam do valor total.");
+    if (entrada > 0 && !/^\d{4}-\d{2}-\d{2}$/.test(dataEntrada)) return err("Escolha a data da entrada.");
+    if (!(valor > 0)) return err("Informe o valor de cada parcela.");
+    if (!(n >= 1)) return err("Não sobra nada para parcelar. Confira o total, a entrada e o valor já pago.");
+    if (n > 120) return err("Daria mais de 120 parcelas. Aumente o valor de cada parcela.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return err("Escolha o vencimento da próxima parcela.");
+    if (!db) return err("Sem conexão com o banco de dados. Entre com a sua conta Google.");
+    const old = editingId ? contratos.find((x) => x.id === editingId) : null;
+    const pagas = {};
+    if (old && old.pagas) Object.keys(old.pagas).forEach((k) => { if (Number(k) >= 1 && Number(k) <= n) pagas[k] = old.pagas[k]; });
+    if (entrada > 0 && entradaPaga) pagas["0"] = (old && old.pagas && old.pagas["0"]) || dataEntrada || todayIso();
+    const r2 = (x) => Math.round(x * 100) / 100;
+    const body = {
+      cliente, contratante: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(),
+      processo: $("f-processo").value.trim(), telefone: $("f-telefone").value.trim(),
+      valorTotal: r2(total), valorEntrada: r2(entrada), dataEntrada: entrada > 0 ? dataEntrada : "",
+      valorJaPago: r2(jaPago), parcelas: n, valorParcela: r2(valor),
+      primeiroVencimento: data, observacao: $("f-obs").value.trim(), pagas,
+      criadoEm: old && old.criadoEm ? old.criadoEm : new Date().toISOString(),
+    };
+    $("btn-save").disabled = true;
+    try {
+      const col = db.collection("contratos");
+      await (editingId ? col.doc(editingId) : col.doc()).set(body);
+      dlg.close();
+      toast(editingId ? "Contrato atualizado." : "Contrato de " + cliente + " salvo.");
+    } catch (e) {
+      err(e && e.code === "permission-denied" ? "Este e-mail não tem permissão para salvar." : "Não consegui salvar. Tente de novo.");
+    } finally { $("btn-save").disabled = false; }
+  });
+
+  $("search").addEventListener("input", renderContracts);
+  $("filter").addEventListener("change", renderContracts);
+
+  // ---------- toast ----------
+  let toastT = null;
+  function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3200); }
+
+  // ---------- boot ----------
+  const now = new Date();
+  $("today-label").textContent = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  render();
+
+  // ---------- data hooks (called by the Firebase module below) ----------
+  let unsub = null;
+  window.iniciarDados = function (adapter) {
+    db = adapter;
+    const status = $("status");
+    status.hidden = false; status.textContent = "Carregando contratos…";
+    const timer = setTimeout(() => { status.textContent = "Os dados estão demorando para chegar. Verifique a internet."; status.hidden = false; }, 10000);
+    unsub = db.collection("contratos").onSnapshot((snap) => {
+      contratos = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))
+        .filter((c) => c.cliente && c.parcelas >= 1 && c.primeiroVencimento);
+      if (!snap.metadata.fromCache) { clearTimeout(timer); status.hidden = true; }
+      render();
+    }, (e) => {
+      clearTimeout(timer);
+      status.hidden = false;
+      status.textContent = e && e.code === "permission-denied"
+        ? "Não foi possível abrir os seus contratos. Clique em Sair e entre de novo."
+        : "A conexão com os dados caiu. Recarregue a página.";
+    });
+  };
+  window.pararDados = function () { if (unsub) unsub(); unsub = null; db = null; contratos = []; render(); };
+
+  // ---------- planilha (CSV para Excel) ----------
+  $("btn-export").addEventListener("click", () => {
+    const linhas = [["Cliente", "Contratante", "Parentesco", "Processo", "Telefone", "Item", "Vencimento", "Valor", "Situação", "Pago em", "Observação"]];
+    contratos.forEach((c) => {
+      const ant = anterioresDe(c);
+      if (ant > 0) linhas.push([c.cliente, c.contratante || "", c.parentesco || "", c.processo || "", c.telefone || "", ant === 1 ? "Parcela 1" : "Parcelas 1 a " + ant, "", moneyInput(c.valorJaPago), "Paga antes do cadastro", "", c.observacao || ""]);
+      parcelasDe(c).forEach((p) => {
+        const sit = { paga: "Paga", hoje: "Vence hoje", atrasada: "Atrasada", futura: "A vencer" }[p.st];
+        linhas.push([c.cliente, c.contratante || "", c.parentesco || "", c.processo || "", c.telefone || "", p.n === 0 ? "Entrada" : "Parcela " + numParc(p) + "/" + totalParc(c), fmtDate(p.venc), moneyInput(p.valor), sit, p.paga ? fmtDate(p.paga) : "", c.observacao || ""]);
+      });
+    });
+    const csv = "﻿" + linhas.map((l) => l.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "cobrancas-" + todayIso() + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("Planilha baixada. Abra no Excel ou no Google Planilhas.");
+  });
+
+  // ---------- importar (arquivo .json) ----------
+  document.querySelectorAll(".menu-pop button").forEach((b) => b.addEventListener("click", () => { $("menu").open = false; }));
+  document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").open = false; });
+  $("btn-import").addEventListener("click", () => $("file-import").click());
+  $("file-import").addEventListener("change", async (ev) => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = "";
+    if (!f || !db) return;
+    let lista;
+    try { lista = JSON.parse(await f.text()); } catch (e) { return toast("Esse arquivo não é um backup de contratos."); }
+    if (!Array.isArray(lista)) return toast("Esse arquivo não é um backup de contratos.");
+    let ok = 0;
+    for (const item of lista) {
+      if (!item || !item.cliente || !item.primeiroVencimento) continue;
+      const body = Object.assign({}, item); const id = body.id; delete body.id;
+      try { await db.collection("contratos").doc(id && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : undefined).set(body); ok++; }
+      catch (e) { writeError(e); break; }
+    }
+    toast(ok + (ok === 1 ? " contrato importado." : " contratos importados."));
+  });
+
+  // Re-render at midnight so "hoje" stays right if the page stays open.
+  setInterval(() => { const l = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); const d = new Date(); if (isoLocal(d) !== isoLocal(now)) { now.setTime(d.getTime()); $("today-label").textContent = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); render(); } }, 60000);
+})();
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+
+// Same small API the dashboard code already uses.
+// Each person's contracts live under users/<their id>/contratos, so nobody sees anyone else's.
+const makeAdapter = (uid) => ({
+  collection(name) {
+    const col = collection(fs, "users", uid, name);
+    return {
+      doc(id) {
+        const ref = id ? doc(col, id) : doc(col);
+        return { id: ref.id, set: (d) => setDoc(ref, d), delete: () => deleteDoc(ref) };
+      },
+      onSnapshot(next, err) {
+        return onSnapshot(col, { includeMetadataChanges: true }, (s) => next({
+          docs: s.docs.map((d) => ({ id: d.id, data: () => d.data() })),
+          metadata: { fromCache: s.metadata.fromCache },
+        }), err);
+      },
+    };
+  },
+});
+
+// One-time move of the contracts saved before accounts were separated (top-level "contratos").
+// Only the original owner can read that collection; for everyone else this quietly does nothing.
+async function migrarAntigos(uid) {
+  try {
+    const marca = doc(fs, "users", uid);
+    const m = await getDoc(marca);
+    if (m.exists() && m.data().migrado) return;
+    let antigos = [];
+    try { antigos = (await getDocs(collection(fs, "contratos"))).docs; } catch (e) { antigos = []; }
+    for (const d of antigos) await setDoc(doc(fs, "users", uid, "contratos", d.id), d.data());
+    await setDoc(marca, { migrado: true, em: new Date().toISOString() }, { merge: true });
+  } catch (e) { /* tenta de novo no próximo login */ }
+}
+
+const $ = (id) => document.getElementById(id);
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
+
+function loginErro(e) {
+  const box = $("login-err");
+  const msgs = {
+    "auth/unauthorized-domain": "Este endereço ainda não foi autorizado no Firebase (Authentication > Configurações > Domínios autorizados).",
+    "auth/operation-not-allowed": "O login com Google ainda não foi ativado no Firebase.",
+    "auth/network-request-failed": "Sem internet. Verifique a conexão e tente de novo.",
+  };
+  box.textContent = msgs[e && e.code] || "Não consegui entrar. Tente de novo.";
+  box.hidden = false;
+}
+
+$("btn-login").addEventListener("click", async () => {
+  $("login-err").hidden = true;
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) {
+      try { await signInWithRedirect(auth, provider); } catch (e2) { loginErro(e2); }
+    } else if (!(e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"))) loginErro(e);
+  }
+});
+getRedirectResult(auth).catch(loginErro);
+
+$("btn-logout").addEventListener("click", () => signOut(auth));
+
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    $("login").hidden = true; $("app").hidden = false;
+    $("user-email").textContent = user.email || "";
+    migrarAntigos(user.uid).finally(() => window.iniciarDados(makeAdapter(user.uid)));
+  } else {
+    window.pararDados();
+    $("app").hidden = true; $("login").hidden = false;
+  }
+});
+
+// (no offline worker in the test site)
+</script>
+</body>
+</html>

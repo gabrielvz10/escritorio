@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5c58">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Custódias">
+<title>Custódias do Escritório</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: header + tabs (Custódias | Ranking); each custody is its own card; forms open as sheets (full screen on phones). */
+:root {
+  --bg: #f1f4f3;
+  --surface: #ffffff;
+  --ink: #15201f;
+  --muted: #5a6866;
+  --line: #d9e1df;
+  --accent: #0f5c58;
+  --accent-soft: #e1efed;
+  --ok: #1d7a4d; --ok-soft: #e2f3ea;
+  --warn: #9a6200; --warn-soft: #fbf0d9;
+  --bad: #b3261e; --bad-soft: #fbe5e3;
+  --gold: #a77a00; --gold-soft: #fbf1d4;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1514; --surface: #182120; --ink: #e5ecea; --muted: #97a7a4; --line: #2a3634;
+    --accent: #6cc7bd; --accent-soft: #1b3533; --ok: #5ccf94; --ok-soft: #173326;
+    --warn: #e9b44c; --warn-soft: #3a2e14; --bad: #ff8a80; --bad-soft: #42201e;
+    --gold: #f0c64a; --gold-soft: #3a3115; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+[hidden] { display: none !important; }
+img { max-width: 100%; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; font-weight: 600; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding-block: 22px 100px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 18px; }
+
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button.small { padding: 5px 10px; font-size: 0.85rem; }
+button.danger { color: var(--bad); }
+button.danger.confirm { background: var(--bad); color: var(--surface); border-color: var(--bad); }
+button:disabled { opacity: 0.55; cursor: default; }
+
+/* Header */
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header .date { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+.head-actions { display: flex; gap: 8px; align-items: center; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 4px 14px; font-size: 1.3rem; line-height: 1.4; user-select: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(10,20,18,.18); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 230px; z-index: 30; }
+.menu-pop button { text-align: left; border-color: transparent; padding: 10px 12px; }
+.menu-pop button:hover { background: var(--bg); }
+.user-email { font-size: 0.82rem; color: var(--muted); padding: 8px 12px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; overflow-wrap: anywhere; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.tab { flex: 1 1 0; border: 0; background: transparent; padding: 10px 12px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+
+/* Summary strip */
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.stat .v { font-family: var(--f-num); font-size: 1.35rem; }
+.stat.hot .v { color: var(--warn); }
+
+/* Toolbar */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+.toolbar input { flex: 1 1 240px; }
+.toolbar select { flex: 0 1 220px; }
+input, textarea, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; min-width: 0; }
+textarea { resize: vertical; min-height: 84px; }
+
+/* Custody cards */
+.list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 820px) { .list { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; text-align: left; width: 100%; }
+.card:hover { border-color: var(--accent); }
+.card-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.card-name { font-family: var(--f-display); font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-valor { font-size: 0.95rem; color: var(--accent); font-weight: 500; }
+.card-crime { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 0.9rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.recado { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 0.88rem; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.card-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 0.82rem; color: var(--muted); }
+
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.info { background: var(--accent-soft); color: var(--accent); }
+.pill.mute { background: var(--bg); color: var(--muted); }
+.who { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: 28px 16px; text-align: center; color: var(--muted); grid-column: 1 / -1; }
+.status { font-size: 0.88rem; color: var(--muted); }
+
+/* Ranking */
+.rank-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 820px) { .rank-grid { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 820px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stats .stat:first-child { grid-column: 1 / -1; } }
+.stats .stat { background: var(--bg); border: 0; }
+.stats .stat .v { font-size: 1.6rem; }
+.stats .stat .s { font-size: 0.8rem; color: var(--muted); }
+.stat.ok .v { color: var(--ok); }
+.stat.bad .v { color: var(--bad); }
+.stat.warn .v { color: var(--warn); }
+.rank-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.pos { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-family: var(--f-display); font-weight: 700; background: var(--bg); color: var(--muted); }
+.pos.p1 { background: var(--gold-soft); color: var(--gold); }
+.rank-name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.bar { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+.bar > span { display: block; height: 100%; border-radius: 999px; }
+.rank-count { font-family: var(--f-num); font-size: 1.4rem; text-align: right; }
+.rank-count small { display: block; font-family: var(--f-body); font-size: 0.72rem; color: var(--muted); }
+.winner { background: var(--gold-soft); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.winner .big { font-family: var(--f-display); font-size: 1.25rem; font-weight: 700; color: var(--gold); }
+.hist { overflow-x: auto; }
+.hist table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.hist th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.hist td { padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.hist td.n { font-family: var(--f-num); text-align: center; }
+.hist th.n { text-align: center; }
+
+/* Sheets (dialogs) */
+dialog { border: 1px solid var(--line); border-radius: 16px; padding: 0; background: var(--surface); color: var(--ink); width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+dialog::backdrop { background: rgba(8, 16, 15, 0.55); }
+.sheet { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pair { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.field > label, .field > .flabel { font-size: 0.85rem; font-weight: 600; }
+.hint { font-size: 0.78rem; color: var(--muted); }
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button { flex: 1 1 0; padding: 10px 8px; font-weight: 600; }
+.parcelas { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; background: var(--bg); border-radius: 10px; padding: 12px; }
+.grid2.nostack { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.parc-resumo { font-size: 0.85rem; color: var(--accent); line-height: 1.5; }
+.parc-resumo:empty { display: none; }
+.seg3 button { padding: 10px 4px; font-size: 0.88rem; line-height: 1.25; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.form-err { color: var(--bad); font-size: 0.88rem; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 16px; text-align: center; color: var(--muted); cursor: pointer; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.files { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.file { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); position: relative; min-width: 0; }
+.file .thumb { aspect-ratio: 1 / 1; width: 100%; display: grid; place-items: center; background: var(--bg); overflow: hidden; }
+.file .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.file .ext { font-family: var(--f-num); font-size: 0.95rem; color: var(--accent); background: var(--accent-soft); padding: 8px 10px; border-radius: 8px; }
+.file .ext.audio { font-family: var(--f-body); font-weight: 600; }
+.file .fname { font-size: 0.75rem; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--surface); }
+.file .x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 1rem; line-height: 1; background: var(--surface); }
+.file.clickable { cursor: pointer; }
+.file.clickable:hover { border-color: var(--accent); }
+.progress { font-size: 0.85rem; color: var(--accent); }
+
+.detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.detail-head h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+/* Confirmation: small centred box, also on phones */
+dialog.confirm-dlg { width: min(420px, calc(100vw - 32px)); height: fit-content; max-height: calc(100% - 32px); margin: auto; border: 1px solid var(--line); border-radius: 16px; }
+.confirm-box { min-height: 0 !important; padding: 20px !important; gap: 10px; }
+.confirm-box p { margin: 0; overflow-wrap: anywhere; }
+.confirm-box .actions button { flex: 1 1 0; padding: 12px 8px; }
+button.primary.perigo { background: var(--bad); border-color: var(--bad); }
+.link { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.aviso { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; }
+.recado-full { background: var(--bg); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.viewer { position: fixed; inset: 0; background: rgba(5, 10, 9, 0.92); z-index: 50; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
+.viewer-bar { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.viewer-bar a, .viewer-bar button { background: #ffffff; color: #15201f; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600; text-decoration: none; }
+.viewer-img { flex: 1; min-height: 0; display: grid; place-items: center; }
+.viewer-audio { background: #ffffff; color: #15201f; border-radius: 14px; padding: 18px; width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.viewer-audio audio { width: 100%; }
+.viewer-hint { font-weight: 400; font-size: 0.85rem; color: #5a6866; }
+.viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+#fab { position: fixed; z-index: 15; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 999px; padding: 14px 22px; font-size: 1rem; box-shadow: 0 8px 24px rgba(10,20,18,.28); }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 60; max-width: calc(100vw - 32px); }
+
+/* Login */
+.login { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding-block: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px; width: min(400px, 100%); display: flex; flex-direction: column; gap: 16px; text-align: center; }
+.login-card img { width: 72px; height: 72px; margin: 0 auto; border-radius: 16px; }
+.login-card p { margin: 0; color: var(--muted); }
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; padding: 12px 16px; }
+.btn-google svg { width: 18px; height: 18px; }
+
+/* Phones */
+@media (max-width: 640px) {
+  input, textarea, select { font-size: 16px; }
+  .wrap { gap: 14px; padding-block: 14px 110px; }
+  h1 { font-size: 1.2rem; }
+  header .date { font-size: 0.82rem; }
+  .strip { gap: 8px; }
+  .stat { padding: 10px; }
+  .stat .v { font-size: 1.15rem; }
+  .stat .label { font-size: 0.65rem; }
+  .toolbar select { flex: 1 1 100%; }
+  dialog { width: 100vw; max-width: 100vw; height: 100%; max-height: 100%; margin: 0; border: 0; border-radius: 0; }
+  .sheet { min-height: 100%; padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+  .actions.sticky { position: sticky; bottom: 0; margin-top: auto; background: var(--surface); border-top: 1px solid var(--line);
+    margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .actions.sticky button { flex: 1 1 0; padding: 12px 8px; }
+}
+@media (prefers-reduced-motion: no-preference) { .bar > span { transition: width 0.3s ease; } }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script>
+// Test office system: shared light/dark choice (dark by default) and "inside the menu" flag.
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+  window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
+})();
+</script>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <div class="login-card">
+    <img src="icon-192.png" alt="">
+    <h1>Custódias do Escritório</h1>
+    <p>Entre com a sua conta Google para ver e cadastrar as audiências de custódia da equipe.</p>
+    <button class="btn-google" id="btn-login" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Entrar com Google
+    </button>
+    <div class="form-err" id="login-err" hidden></div>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <div>
+      <h1>Custódias do Escritório</h1>
+      <div class="date" id="today-label"></div>
+    </div>
+    <div class="head-actions">
+      <details class="menu" id="menu">
+        <summary aria-label="Mais opções">⋯</summary>
+        <div class="menu-pop">
+          <span class="user-email" id="user-email"></span>
+          <button type="button" id="btn-logout">Sair</button>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-custodias" aria-selected="true" type="button">Custódias</button>
+    <button class="tab" role="tab" id="tab-ranking" aria-selected="false" type="button">Estatísticas</button>
+  </nav>
+
+  <div class="status" id="status">Carregando…</div>
+
+  <section id="view-custodias" style="display:flex;flex-direction:column;gap:14px">
+    <div class="strip" id="strip"></div>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Buscar autuado, processo, crime, fórum ou contratante">
+      <select id="filter">
+        <option value="ativas">Próximas e sem data</option>
+        <option value="hoje">Audiência hoje</option>
+        <option value="semdata">Ainda não marcadas</option>
+        <option value="passadas">Já realizadas</option>
+        <option value="naorealizadas">Ainda não realizadas</option>
+        <option value="manif">Saiu por manifestação</option>
+        <option value="pendente">Pagamento pendente</option>
+        <option value="pago">Pagamento realizado</option>
+        <option value="parcelado">Pagamento parcelado</option>
+        <option value="alvara">Recebeu alvará</option>
+        <option value="presa">Ficou preso</option>
+        <option value="todas">Todas</option>
+      </select>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section id="view-ranking" hidden>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2 id="stats-title">Números do mês</h2><span class="label">Zera todo mês</span></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="rank-grid">
+      <div class="panel">
+        <div class="panel-head"><h2 id="rank-title">Ranking do mês</h2><span class="label">Zera todo mês</span></div>
+        <div id="rank-current" style="display:flex;flex-direction:column;gap:14px"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Mês passado</h2><span class="label" id="last-label"></span></div>
+        <div id="rank-last" style="display:flex;flex-direction:column;gap:12px"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <div class="panel-head"><h2>Histórico de todos os meses</h2></div>
+      <div class="hist" id="rank-hist"></div>
+    </div>
+  </section>
+</div>
+
+<button class="primary" id="fab" type="button" hidden>+ Nova custódia</button>
+
+<!-- Form -->
+<dialog id="dlg-form">
+  <form class="sheet" id="form" novalidate>
+    <h2 id="form-title">Nova custódia</h2>
+
+    <div class="field"><label for="f-autuado">Nome do autuado</label><input id="f-autuado" autocomplete="off"></div>
+    <div class="pair">
+      <div class="field"><label for="f-estado">Estado</label><select id="f-estado"><option value="">UF</option><option value="AC">AC</option><option value="AL">AL</option><option value="AP">AP</option><option value="AM">AM</option><option value="BA">BA</option><option value="CE">CE</option><option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option><option value="MA">MA</option><option value="MT">MT</option><option value="MS">MS</option><option value="MG">MG</option><option value="PA">PA</option><option value="PB">PB</option><option value="PR">PR</option><option value="PE">PE</option><option value="PI">PI</option><option value="RJ">RJ</option><option value="RN">RN</option><option value="RS">RS</option><option value="RO">RO</option><option value="RR">RR</option><option value="SC">SC</option><option value="SP">SP</option><option value="SE">SE</option><option value="TO">TO</option></select></div>
+      <div class="field"><label for="f-processo">Nº do processo</label><input id="f-processo" autocomplete="off" inputmode="text" placeholder="0000000-00.0000.8.08.0000"></div>
+    </div>
+    <div class="field"><label for="f-valor">Valor cobrado na custódia (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3.000,00"></div>
+    <div class="grid2">
+      <div class="field"><label for="f-crime">Crime cometido</label><input id="f-crime" autocomplete="off" placeholder="Ex.: Tráfico (art. 33)"></div>
+      <div class="field"><label for="f-forum">Fórum</label><input id="f-forum" autocomplete="off" placeholder="Ex.: Fórum de Vitória"></div>
+    </div>
+
+    <fieldset>
+      <legend>Audiência</legend>
+      <div class="seg seg3" id="seg-marcada">
+        <button type="button" data-v="sim" aria-pressed="false">Já marcada</button>
+        <button type="button" data-v="nao" aria-pressed="true">Ainda não marcada</button>
+        <button type="button" data-v="manif" aria-pressed="false">Saiu por manifestação</button>
+      </div>
+      <div class="grid2" id="aud-campos" hidden>
+        <div class="field"><label for="f-data" id="f-data-label">Dia</label><input id="f-data" type="date"></div>
+        <div class="field" id="campo-hora"><label for="f-hora">Hora</label><input id="f-hora" type="time"></div>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <span class="flabel">Resultado da audiência</span>
+      <div class="seg" id="seg-resultado">
+        <button type="button" data-v="" aria-pressed="true">Aguardando</button>
+        <button type="button" data-v="alvara" aria-pressed="false">Recebeu alvará</button>
+        <button type="button" data-v="presa" aria-pressed="false">Ficou preso</button>
+      </div>
+    </div>
+    <div class="field" id="campo-pagamento" hidden>
+      <span class="flabel">Pagamento</span>
+      <div class="seg seg3" id="seg-pagamento">
+        <button type="button" data-v="pendente" aria-pressed="true">Ainda não foi realizado</button>
+        <button type="button" data-v="parcelado" aria-pressed="false">Parcelado</button>
+        <button type="button" data-v="pago" aria-pressed="false">Já foi realizado</button>
+      </div>
+      <div id="campo-parcelas" class="parcelas" hidden>
+        <div class="grid2 nostack">
+          <div class="field"><label for="f-vezes">Em quantas vezes</label><input id="f-vezes" type="number" inputmode="numeric" min="2" max="60" placeholder="Ex.: 5"></div>
+          <div class="field"><label for="f-japagou">Quanto já pagou (R$)</label><input id="f-japagou" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+        </div>
+        <div class="parc-resumo" id="parc-resumo"></div>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>Contratante</legend>
+      <div class="grid2">
+        <div class="field"><label for="f-contratante">Nome</label><input id="f-contratante" autocomplete="off"></div>
+        <div class="field"><label for="f-parentesco">Parentesco</label><input id="f-parentesco" list="lista-parentesco" autocomplete="off" placeholder="Ex.: Mãe"></div>
+      </div>
+      <div class="field"><label for="f-telefone">Telefone</label><input id="f-telefone" inputmode="tel" autocomplete="off" placeholder="(27) 99999-9999"></div>
+    </fieldset>
+    <datalist id="lista-parentesco">
+      <option value="Mãe"></option><option value="Pai"></option><option value="Esposa"></option><option value="Marido"></option>
+      <option value="Companheira"></option><option value="Companheiro"></option><option value="Filho(a)"></option><option value="Irmão(ã)"></option>
+      <option value="Avó"></option><option value="Avô"></option><option value="Tio(a)"></option><option value="Primo(a)"></option>
+      <option value="Sogro(a)"></option><option value="Amigo(a)"></option><option value="O próprio autuado"></option>
+    </datalist>
+
+    <div class="field"><label for="f-obs">Observação</label><textarea id="f-obs" placeholder="Escreva aqui qualquer observação"></textarea></div>
+    <div class="field"><label for="f-recado">Recado do familiar</label><textarea id="f-recado" placeholder="O que a família pediu para passar ao advogado"></textarea></div>
+    <div class="field"><label for="f-link">Link da audiência</label><input id="f-link" type="url" inputmode="url" autocomplete="off" placeholder="Cole aqui o link da sala (Zoom, Teams…)"><span class="hint">Opcional.</span></div>
+
+    <div class="field">
+      <span class="flabel">Quem fechou a custódia</span>
+      <div class="seg" id="seg-fechou"></div>
+    </div>
+
+    <div class="field">
+      <span class="flabel">Arquivos</span>
+      <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos, áudios, vídeos ou arquivos<br><span class="hint">Ou arraste para cá. Até 15 MB cada.</span></div>
+      <input type="file" id="f-files" multiple hidden>
+      <div class="files" id="form-files"></div>
+    </div>
+
+    <div class="form-err" id="form-err" hidden></div>
+    <div class="progress" id="form-progress" hidden></div>
+    <div class="actions sticky">
+      <button type="button" id="btn-cancel">Cancelar</button>
+      <button type="submit" class="primary" id="btn-save">Salvar custódia</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Detail -->
+<dialog id="dlg-detail">
+  <div class="sheet" id="detail"></div>
+</dialog>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer-bar">
+    <a id="viewer-dl" href="#" download>Baixar</a>
+    <button type="button" id="viewer-close">Fechar</button>
+  </div>
+  <div class="viewer-img"><img id="viewer-img" alt=""><div id="viewer-audio" class="viewer-audio" hidden><span id="viewer-audio-name"></span><audio id="viewer-player" controls preload="auto"></audio><span id="viewer-audio-hint" class="viewer-hint" hidden>Este celular não toca esse formato aqui. Toque em Baixar para ouvir.</span></div></div>
+</div>
+
+<dialog id="dlg-confirm" class="confirm-dlg">
+  <div class="sheet confirm-box">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text" class="muted"></p>
+    <div class="actions">
+      <button type="button" id="confirm-no">Cancelar</button>
+      <button type="button" class="primary" id="confirm-yes">Confirmar</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+};
+
+// The team. Change names here; the colours follow the order.
+const EQUIPE = ["Gabriel", "Eduardo", "Lucas"];
+// People in charge: can edit and delete every custody. Everyone else only their own.
+const RESPONSAVEIS = ["gabrielvzavatto10@gmail.com", "rafael.grubert.souza@gmail.com", "lucastiktokad@gmail.com"];
+const CORES = ["#0f5c58", "#c0601a", "#5b4bb7"];
+const MAX_BYTES = 15 * 1024 * 1024;
+const CHUNK = 700000; // base64 chars per Firestore document (limit is ~1 MB)
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+const colCust = collection(fs, "custodias");
+
+const $ = (id) => document.getElementById(id);
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+let custodias = [];
+let unsub = null;
+let usuario = null;
+
+// ---------- helpers ----------
+const pad = (n) => String(n).padStart(2, "0");
+const isoLocal = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const hoje = () => isoLocal(new Date());
+const amanha = () => { const d = new Date(); d.setDate(d.getDate() + 1); return isoLocal(d); };
+const fmtData = (iso) => { const [y, m, d] = iso.split("-"); return d + "/" + m + "/" + y; };
+const mesDe = (c) => (c.dataFechamento || (c.criadoEm || "").slice(0, 10) || hoje()).slice(0, 7);
+const nomeMes = (ym) => { const [y, m] = ym.split("-").map(Number); return MESES[m - 1] + " de " + y; };
+const mesAnterior = (ym) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 2, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); };
+const UFS = {AC:"Acre",AL:"Alagoas",AP:"Amapá",AM:"Amazonas",BA:"Bahia",CE:"Ceará",DF:"Distrito Federal",ES:"Espírito Santo",GO:"Goiás",MA:"Maranhão",MT:"Mato Grosso",MS:"Mato Grosso do Sul",MG:"Minas Gerais",PA:"Pará",PB:"Paraíba",PR:"Paraná",PE:"Pernambuco",PI:"Piauí",RJ:"Rio de Janeiro",RN:"Rio Grande do Norte",RS:"Rio Grande do Sul",RO:"Rondônia",RR:"Roraima",SC:"Santa Catarina",SP:"São Paulo",SE:"Sergipe",TO:"Tocantins"};
+const nomeUF = (uf) => (UFS[uf] ? UFS[uf] + " (" + uf + ")" : "");
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const dinheiro = (v) => BRL.format(Number(v) || 0);
+function lerValor(txt) {
+  let t = String(txt || "").replace(/[R$\s]/g, "");
+  if (!t) return 0;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  const n = Number(t); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : NaN;
+}
+const valorInput = (v) => (Number(v) > 0 ? (Math.round(v * 100) / 100).toFixed(2).replace(".", ",") : "");
+const corDe = (nome) => CORES[EQUIPE.indexOf(nome)] || "var(--muted)";
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+let toastT = null;
+function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3200); }
+function copiar(txt, okMsg) {
+  const done = () => toast(okMsg);
+  const fallback = () => {
+    const ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} ta.remove();
+    ok ? done() : toast("Não consegui copiar.");
+  };
+  try { navigator.clipboard.writeText(txt).then(done, fallback); } catch (e) { fallback(); }
+}
+function erroGravar(e) {
+  if (e && e.code === "permission-denied") toast("Sem permissão: só quem cadastrou e os responsáveis podem alterar.");
+  else toast("Não consegui salvar. Verifique a internet e tente de novo.");
+}
+
+const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const souResponsavel = () => !!usuario && RESPONSAVEIS.some((r) => mesmoEmail(usuario.email, r));
+const podeAlterar = (c) => !!usuario && (souResponsavel() || mesmoEmail(c.criadoPor, usuario.email));
+
+// Payment only exists once the person got the alvará.
+const comAlvara = (c) => c.resultado === "alvara";
+// Instalments: total = valor; paid so far = valorPago; quitado when paid >= total.
+function parc(c) {
+  const total = Number(c.valor) || 0, vezes = Number(c.parcelasTotal) || 0, pago = Number(c.valorPago) || 0;
+  const valorParcela = vezes ? total / vezes : 0;
+  const pagas = valorParcela ? Math.min(vezes, Math.floor((pago + 0.005) / valorParcela)) : 0;
+  const falta = Math.max(0, total - pago);
+  return { total, vezes, pago, valorParcela, pagas, falta, quitado: total > 0 && pago >= total - 0.005 };
+}
+const parcelado = (c) => comAlvara(c) && c.pagamento === "parcelado";
+const pagou = (c) => comAlvara(c) && (c.pagamento === "pago" || (parcelado(c) && parc(c).quitado));
+const pendente = (c) => comAlvara(c) && !pagou(c);
+function textoParcelado(c) {
+  const p = parc(c);
+  let t = "Parcelado" + (p.vezes ? " em " + p.vezes + "x" + (p.valorParcela ? " de " + dinheiro(p.valorParcela) : "") : "");
+  if (p.pago) t += " · já pagou " + dinheiro(p.pago) + (p.vezes && p.valorParcela ? " (" + p.pagas + " de " + p.vezes + ")" : "");
+  if (p.total) t += p.quitado ? " · quitado" : " · falta " + dinheiro(p.falta);
+  return t;
+}
+function pillResultado(c) {
+  if (c.resultado === "alvara") return el("span", "pill ok", "Recebeu alvará");
+  if (c.resultado === "presa") return el("span", "pill bad", "Ficou preso");
+  return null;
+}
+function pillPagamento(c) {
+  if (!comAlvara(c)) return null;
+  if (parcelado(c)) {
+    const p = parc(c);
+    if (p.quitado) return el("span", "pill ok", "Parcelado · quitado");
+    return el("span", "pill warn", "Parcelado" + (p.vezes ? " " + p.pagas + "/" + p.vezes : "") + (p.total ? " · falta " + dinheiro(p.falta) : ""));
+  }
+  return pagou(c) ? el("span", "pill ok", "Pago") : el("span", "pill warn", "Pagamento pendente");
+}
+const textoResultado = (c) => c.resultado === "alvara" ? "Recebeu alvará" : c.resultado === "presa" ? "Ficou preso" : "Aguardando";
+
+// Audiência status: "hoje", "amanha", "futura", "passada", "semdata", "manif"
+function situacao(c) {
+  if (c.saiuManifestacao && !c.dataAudiencia) return "manif";
+  if (c.saiuManifestacao) {
+    const h = hoje();
+    return c.dataAudiencia === h ? "hoje" : c.dataAudiencia > h ? "futura" : "passada";
+  }
+  if (!c.audienciaMarcada || !c.dataAudiencia) return "semdata";
+  const h = hoje();
+  if (c.dataAudiencia === h) return "hoje";
+  if (c.dataAudiencia === amanha()) return "amanha";
+  return c.dataAudiencia > h ? "futura" : "passada";
+}
+function pillAud(c) {
+  const s = situacao(c);
+  const hora = c.horaAudiencia ? " às " + c.horaAudiencia : "";
+  if (c.saiuManifestacao) return el("span", "pill ok", "Saiu por manifestação" + (s === "hoje" ? " hoje" : c.dataAudiencia ? " em " + fmtData(c.dataAudiencia) : ""));
+  if (s === "semdata") return el("span", "pill info", "Ainda não marcada");
+  if (s === "hoje") return el("span", "pill warn", "Hoje" + hora);
+  if (s === "amanha") return el("span", "pill warn", "Amanhã" + hora);
+  if (s === "futura") return el("span", "pill ok", fmtData(c.dataAudiencia) + hora);
+  return el("span", "pill mute", "Realizada em " + fmtData(c.dataAudiencia));
+}
+function textoAud(c) {
+  if (c.saiuManifestacao) return "Saiu por manifestação" + (c.dataAudiencia ? " em " + fmtData(c.dataAudiencia) : "");
+  if (!c.audienciaMarcada || !c.dataAudiencia) return "Ainda não marcada";
+  return fmtData(c.dataAudiencia) + (c.horaAudiencia ? " às " + c.horaAudiencia : "");
+}
+function textoContratante(c) {
+  if (!c.contratanteNome && !c.parentesco) return "";
+  return (c.contratanteNome || "") + (c.parentesco ? (c.contratanteNome ? " (" + c.parentesco + ")" : c.parentesco) : "");
+}
+function resumoWhats(c) {
+  const l = ["*AUDIÊNCIA DE CUSTÓDIA*", "", "*Autuado:* " + c.autuado];
+  if (c.estado) l.push("*Estado:* " + nomeUF(c.estado));
+  if (c.numeroProcesso) l.push("*Processo:* " + c.numeroProcesso);
+  if (Number(c.valor) > 0) l.push("*Valor:* " + dinheiro(c.valor));
+  if (comAlvara(c)) l.push("*Pagamento:* " + (parcelado(c) ? textoParcelado(c) : pagou(c) ? "realizado" : "ainda não realizado"));
+  if (c.crime) l.push("*Crime:* " + c.crime);
+  if (c.forum) l.push("*Fórum:* " + c.forum);
+  l.push("*Audiência:* " + textoAud(c));
+  if (c.resultado) l.push("*Resultado:* " + textoResultado(c));
+  if (textoContratante(c)) l.push("*Contratante:* " + textoContratante(c));
+  if (c.telefone) l.push("*Telefone:* " + c.telefone);
+  if (c.observacao) l.push("", "*Observação:*", c.observacao);
+  if (c.recado) l.push("", "*Recado do familiar:*", c.recado);
+  if (c.linkAudiencia) l.push("", "*Link da audiência:* " + c.linkAudiencia);
+  if (c.fechadoPor) l.push("", "Fechado por " + c.fechadoPor);
+  if (c.qtdArquivos) l.push("(" + c.qtdArquivos + (c.qtdArquivos === 1 ? " arquivo" : " arquivos") + " no sistema)");
+  return l.join("\n");
+}
+
+// ---------- render: custody list ----------
+function ordenar(a, b) {
+  const rank = { hoje: 0, amanha: 1, futura: 2, semdata: 3, passada: 4, manif: 4 };
+  const ra = rank[situacao(a)], rb = rank[situacao(b)];
+  if (ra !== rb) return ra - rb;
+  const ka = (a.dataAudiencia || "") + (a.horaAudiencia || ""), kb = (b.dataAudiencia || "") + (b.horaAudiencia || "");
+  if (ra === 4) return ((b.dataAudiencia || b.criadoEm || "")).localeCompare(a.dataAudiencia || a.criadoEm || "");
+  if (ra === 3) return (b.criadoEm || "").localeCompare(a.criadoEm || "");
+  return ka.localeCompare(kb);
+}
+
+function renderLista() {
+  const q = $("search").value.trim().toLowerCase();
+  const f = $("filter").value;
+  const lista = custodias.filter((c) => {
+    const s = situacao(c);
+    if (f === "ativas" && (s === "passada" || s === "manif")) return false;
+    if (f === "hoje" && s !== "hoje") return false;
+    if (f === "semdata" && s !== "semdata") return false;
+    if (f === "passadas" && s !== "passada") return false;
+    if (f === "manif" && !c.saiuManifestacao) return false;
+    // Not happened yet: date today or later (or no date) and no result filled in.
+    if (f === "naorealizadas" && (s === "passada" || c.saiuManifestacao || c.resultado)) return false;
+    if (f === "pendente" && !pendente(c)) return false;
+    if (f === "pago" && !pagou(c)) return false;
+    if (f === "parcelado" && !parcelado(c)) return false;
+    if ((f === "alvara" || f === "presa") && c.resultado !== f) return false;
+    if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.observacao, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
+    return true;
+  }).sort(ordenar);
+
+  const box = $("list"); box.replaceChildren();
+  if (!lista.length) {
+    box.appendChild(el("div", "empty", custodias.length ? "Nenhuma custódia com esse filtro." : "Nenhuma custódia ainda. Toque em \"+ Nova custódia\" para cadastrar a primeira."));
+  }
+  lista.forEach((c) => {
+    const card = el("button", "card"); card.type = "button";
+    const top = el("div", "card-top");
+    const t = el("div"); t.style.minWidth = "0";
+    t.append(el("div", "card-name", c.autuado));
+    if (Number(c.valor) > 0) t.appendChild(el("div", "card-valor num", dinheiro(c.valor)));
+    t.appendChild(el("div", "card-crime", c.crime || "Crime não informado"));
+    top.append(t, pillAud(c));
+    card.appendChild(top);
+    const tags = el("div", "tags");
+    const pr = pillResultado(c); if (pr) tags.appendChild(pr);
+    const pp = pillPagamento(c); if (pp) tags.appendChild(pp);
+    if (tags.childElementCount) card.appendChild(tags);
+    const kv = el("dl", "kv");
+    const add = (k, v) => { if (!v) return; kv.append(el("dt", null, k), el("dd", null, v)); };
+    add("Processo", c.numeroProcesso);
+    add("Estado", nomeUF(c.estado));
+    add("Fórum", c.forum);
+    add("Contratante", textoContratante(c));
+    add("Telefone", c.telefone);
+    if (kv.childElementCount) card.appendChild(kv);
+    if (c.recado) card.appendChild(el("div", "recado", c.recado));
+    const foot = el("div", "card-foot");
+    const who = el("span", "who"); const dot = el("span", "dot"); dot.style.background = corDe(c.fechadoPor);
+    who.append(dot, document.createTextNode("Fechou: " + (c.fechadoPor || "—")));
+    foot.append(who, el("span", null, c.qtdArquivos ? c.qtdArquivos + (c.qtdArquivos === 1 ? " arquivo" : " arquivos") : "Sem arquivos"));
+    card.appendChild(foot);
+    card.addEventListener("click", () => abrirDetalhe(c.id));
+    box.appendChild(card);
+  });
+
+  // strip
+  const n = (s) => custodias.filter((c) => situacao(c) === s).length;
+  const doMes = custodias.filter((c) => mesDe(c) === hoje().slice(0, 7)).length;
+  const strip = $("strip"); strip.replaceChildren();
+  const pend = custodias.filter(pendente).length;
+  [["Audiências hoje", n("hoje"), n("hoje") > 0], ["Sem data marcada", n("semdata"), false], ["Pagamento pendente", pend, pend > 0], ["Fechadas no mês", doMes, false]].forEach(([l, v, hot]) => {
+    const s = el("div", "stat" + (hot ? " hot" : "")); s.append(el("span", "label", l), el("span", "v", String(v))); strip.appendChild(s);
+  });
+}
+
+// ---------- render: ranking ----------
+function contar(ym) {
+  const m = Object.fromEntries(EQUIPE.map((p) => [p, 0]));
+  custodias.forEach((c) => { if (mesDe(c) === ym && c.fechadoPor in m) m[c.fechadoPor]++; });
+  return EQUIPE.map((p) => ({ nome: p, n: m[p] })).sort((a, b) => b.n - a.n || EQUIPE.indexOf(a.nome) - EQUIPE.indexOf(b.nome));
+}
+function comPosicoes(lista) {
+  let pos = 0, last = null;
+  return lista.map((r, i) => { if (r.n !== last) { pos = i + 1; last = r.n; } return Object.assign({ pos }, r); });
+}
+function vencedores(lista) { const top = lista[0] ? lista[0].n : 0; return top > 0 ? lista.filter((r) => r.n === top) : []; }
+
+function renderRanking() {
+  const atual = hoje().slice(0, 7);
+  // Month numbers
+  const nomeAtual = MESES[Number(atual.slice(5)) - 1];
+  $("stats-title").textContent = "Números de " + nomeAtual;
+  const doMes = custodias.filter((c) => mesDe(c) === atual);
+  const alv = doMes.filter(comAlvara).length;
+  const presos = doMes.filter((c) => c.resultado === "presa").length;
+  const aguard = doMes.length - alv - presos;
+  const pagos = doMes.filter(pagou).length;
+  const pend = doMes.filter(pendente).length;
+  const st = $("stats"); st.replaceChildren();
+  [
+    ["Audiências no mês", doMes.length, aguard ? aguard + " aguardando resultado" : "todas com resultado", ""],
+    ["Receberam alvará", alv, "", "ok"],
+    ["Ficaram presos", presos, "", "bad"],
+    ["Pagaram", pagos, alv ? "de " + alv + " com alvará" : "", "ok"],
+    ["Pagamentos pendentes", pend, "", pend ? "warn" : ""],
+  ].forEach(([l, v, sub, cls]) => {
+    const d = el("div", "stat" + (cls ? " " + cls : ""));
+    d.append(el("span", "label", l), el("span", "v", String(v)));
+    if (sub) d.appendChild(el("span", "s", sub));
+    st.appendChild(d);
+  });
+
+  $("rank-title").textContent = "Ranking de " + MESES[Number(atual.slice(5)) - 1];
+  const cur = comPosicoes(contar(atual));
+  const max = Math.max(1, ...cur.map((r) => r.n));
+  const box = $("rank-current"); box.replaceChildren();
+  cur.forEach((r) => {
+    const row = el("div", "rank-row");
+    row.appendChild(el("div", "pos" + (r.pos === 1 && r.n > 0 ? " p1" : ""), r.pos + "º"));
+    const mid = el("div"); mid.style.minWidth = "0";
+    const nm = el("div", "rank-name"); const dot = el("span", "dot"); dot.style.background = corDe(r.nome); nm.append(dot, document.createTextNode(r.nome));
+    const bar = el("div", "bar"); const fill = el("span"); fill.style.width = (r.n / max * 100) + "%"; fill.style.background = corDe(r.nome); bar.appendChild(fill);
+    mid.append(nm, bar);
+    const cnt = el("div", "rank-count", String(r.n)); cnt.appendChild(el("small", null, r.n === 1 ? "custódia" : "custódias"));
+    row.append(mid, cnt);
+    box.appendChild(row);
+  });
+  const totalMes = cur.reduce((s, r) => s + r.n, 0);
+  box.appendChild(el("div", "muted", totalMes ? "Total da equipe em " + MESES[Number(atual.slice(5)) - 1] + ": " + totalMes + "." : "Ninguém fechou custódia neste mês ainda."));
+
+  // last month
+  const ant = mesAnterior(atual);
+  $("last-label").textContent = nomeMes(ant);
+  const last = comPosicoes(contar(ant));
+  const lb = $("rank-last"); lb.replaceChildren();
+  const win = vencedores(last);
+  const w = el("div", "winner");
+  if (win.length) {
+    w.append(el("span", "label", win.length > 1 ? "Empate no 1º lugar" : "Vencedor do mês"),
+      el("span", "big", win.map((r) => r.nome).join(" e ")),
+      el("span", "muted", win[0].n + (win[0].n === 1 ? " custódia fechada" : " custódias fechadas")));
+  } else w.append(el("span", "label", "Vencedor do mês"), el("span", "muted", "Nenhuma custódia registrada em " + nomeMes(ant) + "."));
+  lb.appendChild(w);
+  last.forEach((r) => {
+    const row = el("div", "rank-row"); row.style.gridTemplateColumns = "36px minmax(0,1fr) auto";
+    const p = el("div", "pos" + (r.pos === 1 && r.n > 0 ? " p1" : ""), r.pos + "º"); p.style.width = p.style.height = "36px";
+    const nm = el("div", "rank-name"); const dot = el("span", "dot"); dot.style.background = corDe(r.nome); nm.append(dot, document.createTextNode(r.nome));
+    row.append(p, nm, el("div", "num", String(r.n)));
+    lb.appendChild(row);
+  });
+
+  // history (every month that has data, newest first, excluding the current one)
+  const meses = [...new Set(custodias.map(mesDe))].filter((m) => m < atual).sort().reverse();
+  const hb = $("rank-hist"); hb.replaceChildren();
+  if (!meses.length) { hb.appendChild(el("div", "muted", "Os meses anteriores aparecem aqui quando terminarem.")); return; }
+  const table = el("table"); const thead = el("thead"); const trh = el("tr");
+  trh.appendChild(el("th", null, "Mês")); EQUIPE.forEach((p) => trh.appendChild(el("th", "n", p))); trh.appendChild(el("th", null, "Vencedor"));
+  thead.appendChild(trh); table.appendChild(thead);
+  const tb = el("tbody");
+  meses.forEach((m) => {
+    const lista = contar(m); const tr = el("tr");
+    const [y, mm] = m.split("-"); tr.appendChild(el("td", null, MES_CURTO[Number(mm) - 1] + "/" + y));
+    EQUIPE.forEach((p) => tr.appendChild(el("td", "n", String((lista.find((r) => r.nome === p) || { n: 0 }).n))));
+    const v = vencedores(lista); tr.appendChild(el("td", null, v.length ? v.map((r) => r.nome).join(" e ") : "—"));
+    tb.appendChild(tr);
+  });
+  table.appendChild(tb); hb.appendChild(table);
+}
+
+function render() { renderLista(); renderRanking(); }
+
+// ---------- tabs ----------
+function aba(qual) {
+  const r = qual === "ranking";
+  $("tab-custodias").setAttribute("aria-selected", String(!r));
+  $("tab-ranking").setAttribute("aria-selected", String(r));
+  $("view-custodias").hidden = r; $("view-ranking").hidden = !r;
+  try { localStorage.setItem("custodias-aba", qual); } catch (e) {}
+}
+$("tab-custodias").addEventListener("click", () => aba("custodias"));
+$("tab-ranking").addEventListener("click", () => aba("ranking"));
+$("search").addEventListener("input", renderLista);
+$("filter").addEventListener("change", renderLista);
+
+// ---------- confirmation ----------
+function confirmar(titulo, texto, botao, perigo) {
+  return new Promise((resolve) => {
+    const d = $("dlg-confirm");
+    $("confirm-title").textContent = titulo; $("confirm-text").textContent = texto;
+    const yes = $("confirm-yes"), no = $("confirm-no");
+    yes.textContent = botao; yes.classList.toggle("perigo", !!perigo);
+    const fim = (v) => { yes.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+    yes.onclick = () => fim(true); no.onclick = () => fim(false); d.onclose = () => fim(false);
+    try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
+    no.focus();
+  });
+}
+
+// ---------- files ----------
+const lerDataURL = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+function carregarImagem(file) {
+  return new Promise((res, rej) => { const url = URL.createObjectURL(file); const img = new Image(); img.onload = () => { res(img); setTimeout(() => URL.revokeObjectURL(url), 1000); }; img.onerror = rej; img.src = url; });
+}
+async function reduzir(img, max, q) {
+  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob((b) => res(b), "image/jpeg", q));
+}
+// Returns {blob, nome, tipo, thumb}
+async function prepararArquivo(file) {
+  if (file.type.startsWith("image/") && file.type !== "image/gif" && file.type !== "image/svg+xml") {
+    try {
+      const img = await carregarImagem(file);
+      const grande = await reduzir(img, 1800, 0.82);
+      const mini = await reduzir(img, 320, 0.6);
+      const nome = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+      return { blob: grande, nome, tipo: "image/jpeg", thumb: await lerDataURL(mini) };
+    } catch (e) { /* formato que o navegador não abre (ex.: HEIC no computador): guarda como veio */ }
+  }
+  return { blob: file, nome: file.name, tipo: tipoDe(file), thumb: "" };
+}
+async function enviarArquivo(custId, file) {
+  const p = await prepararArquivo(file);
+  const b64 = (await lerDataURL(p.blob)).split(",")[1];
+  const partes = Math.ceil(b64.length / CHUNK) || 1;
+  const ref = doc(collection(fs, "custodias", custId, "arquivos"));
+  for (let i = 0; i < partes; i++) {
+    await setDoc(doc(fs, "custodias", custId, "arquivos", ref.id, "partes", String(i)), { d: b64.slice(i * CHUNK, (i + 1) * CHUNK) });
+  }
+  await setDoc(ref, { nome: p.nome, tipo: p.tipo, tamanho: p.blob.size, partes, thumb: p.thumb, criadoEm: new Date().toISOString(), por: usuario ? usuario.email : "" });
+}
+async function listarArquivos(custId) {
+  const s = await getDocs(collection(fs, "custodias", custId, "arquivos"));
+  return s.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.criadoEm || "").localeCompare(b.criadoEm || ""));
+}
+async function apagarArquivo(custId, arqId) {
+  const partes = await getDocs(collection(fs, "custodias", custId, "arquivos", arqId, "partes"));
+  for (const p of partes.docs) await deleteDoc(p.ref);
+  await deleteDoc(doc(fs, "custodias", custId, "arquivos", arqId));
+}
+async function baixarArquivo(custId, arq) {
+  const partes = await getDocs(collection(fs, "custodias", custId, "arquivos", arq.id, "partes"));
+  const b64 = partes.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((d) => d.data().d).join("");
+  const bin = atob(b64); const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: arq.tipo || "application/octet-stream" });
+}
+const AUDIO_EXT = { opus: "audio/ogg", ogg: "audio/ogg", oga: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", aac: "audio/aac", wav: "audio/wav" };
+function tipoDe(file) {
+  const ext = (file.name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
+  if (AUDIO_EXT[ext] && !(file.type || "").startsWith("audio/")) return AUDIO_EXT[ext];
+  return file.type || "application/octet-stream";
+}
+const ehAudio = (a) => (a.tipo || "").startsWith("audio/") || /\.(opus|ogg|oga|m4a|mp3|aac|wav)$/i.test(a.nome || "");
+const extDe = (nome) => ((nome.match(/\.([a-z0-9]{1,5})$/i) || [, "arq"])[1]).toUpperCase();
+function tileArquivo({ nome, thumb, onClick, onRemove, audio }) {
+  const f = el("div", "file" + (onClick ? " clickable" : ""));
+  const th = el("div", "thumb");
+  if (thumb) { const img = el("img"); img.src = thumb; img.alt = ""; th.appendChild(img); }
+  else th.appendChild(el("span", "ext" + (audio ? " audio" : ""), audio ? "▶ Áudio" : extDe(nome)));
+  f.append(th, el("div", "fname", nome));
+  f.title = nome;
+  if (onClick) f.addEventListener("click", onClick);
+  if (onRemove) { const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Remover " + nome); x.addEventListener("click", (e) => { e.stopPropagation(); onRemove(); }); f.appendChild(x); }
+  return f;
+}
+
+// ---------- form ----------
+let editId = null, novos = [], existentes = [], remover = new Set(), fechou = "", marcada = false, resultado = "", pagamento = "pendente";
+const dlgForm = $("dlg-form");
+
+EQUIPE.forEach((p) => {
+  const b = el("button", null, p); b.type = "button"; b.dataset.v = p; b.setAttribute("aria-pressed", "false");
+  b.addEventListener("click", () => setFechou(p));
+  $("seg-fechou").appendChild(b);
+});
+function setFechou(p) { fechou = p; $("seg-fechou").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === p))); }
+// Hearing: "sim" (scheduled), "nao" (not yet) or "manif" (released by manifestação, no hearing).
+let audiencia = "nao";
+function setAudiencia(v) {
+  audiencia = v; marcada = v === "sim";
+  const temDia = v === "sim" || v === "manif";
+  $("aud-campos").hidden = !temDia;
+  $("campo-hora").hidden = v !== "sim";
+  $("f-data-label").textContent = v === "manif" ? "Dia em que saiu" : "Dia";
+  if (v === "manif" && !$("f-data").value) $("f-data").value = hoje();
+  $("seg-marcada").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+}
+const setMarcada = (v) => setAudiencia(v ? "sim" : "nao");
+$("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setAudiencia(b.dataset.v)));
+function setGrupo(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
+function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); $("campo-pagamento").hidden = v !== "alvara"; }
+function setPagamento(v) { pagamento = v; setGrupo("seg-pagamento", v); $("campo-parcelas").hidden = v !== "parcelado"; resumoParcelas(); }
+function resumoParcelas() {
+  const box = $("parc-resumo");
+  if (pagamento !== "parcelado") { box.textContent = ""; return; }
+  const total = lerValor($("f-valor").value), vezes = Math.floor(Number($("f-vezes").value)) || 0, pago = lerValor($("f-japagou").value) || 0;
+  if (!(total > 0)) { box.textContent = "Preencha o valor cobrado na custódia (lá em cima) para ver as parcelas."; return; }
+  const linhas = [];
+  if (vezes >= 2) linhas.push(vezes + "x de " + dinheiro(total / vezes));
+  if (!isNaN(pago)) linhas.push("Já pagou " + dinheiro(pago) + " · Falta " + dinheiro(Math.max(0, total - pago)));
+  box.textContent = linhas.join("\n"); box.style.whiteSpace = "pre-line";
+}
+["f-vezes", "f-japagou", "f-valor"].forEach((id) => $(id).addEventListener("input", resumoParcelas));
+$("seg-resultado").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setResultado(b.dataset.v)));
+$("seg-pagamento").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setPagamento(b.dataset.v)));
+
+function renderArquivosForm() {
+  const box = $("form-files"); box.replaceChildren();
+  existentes.filter((a) => !remover.has(a.id)).forEach((a) => box.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, audio: ehAudio(a), onRemove: async () => {
+    if (!(await confirmar("Remover este arquivo?", a.nome + " será apagado quando você salvar a custódia.", "Sim, remover", true))) return;
+    remover.add(a.id); renderArquivosForm();
+  } })));
+  novos.forEach((n, i) => box.appendChild(tileArquivo({ nome: n.file.name, thumb: n.preview, audio: ehAudio({ nome: n.file.name, tipo: n.file.type }), onRemove: () => { novos.splice(i, 1); renderArquivosForm(); } })));
+}
+async function adicionarArquivos(lista) {
+  for (const file of lista) {
+    if (file.size > MAX_BYTES) { toast(file.name + " tem " + (file.size / 1048576).toFixed(1).replace(".", ",") + " MB. O limite é 15 MB, então não foi adicionado."); continue; }
+    const item = { file, preview: "" };
+    if (file.type.startsWith("image/")) { try { item.preview = URL.createObjectURL(file); } catch (e) {} }
+    novos.push(item);
+  }
+  renderArquivosForm();
+}
+$("drop").addEventListener("click", () => $("f-files").click());
+$("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("f-files").click(); } });
+$("f-files").addEventListener("change", (e) => { adicionarArquivos([...e.target.files]); e.target.value = ""; });
+["dragenter", "dragover"].forEach((ev) => $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files) adicionarArquivos([...e.dataTransfer.files]); });
+
+async function abrirForm(c) {
+  editId = c ? c.id : null; novos = []; existentes = []; remover = new Set();
+  $("form-title").textContent = c ? "Editar custódia" : "Nova custódia";
+  $("f-autuado").value = c ? c.autuado || "" : "";
+  let ultimaUF = ""; try { ultimaUF = localStorage.getItem("custodias-uf") || ""; } catch (e) {}
+  $("f-estado").value = c ? c.estado || "" : (UFS[ultimaUF] ? ultimaUF : "");
+  $("f-processo").value = c ? c.numeroProcesso || "" : "";
+  $("f-valor").value = c ? valorInput(c.valor) : "";
+  $("f-crime").value = c ? c.crime || "" : "";
+  $("f-forum").value = c ? c.forum || "" : "";
+  setResultado(c ? c.resultado || "" : "");
+  $("f-vezes").value = c && c.parcelasTotal ? c.parcelasTotal : "";
+  $("f-japagou").value = c && Number(c.valorPago) > 0 ? valorInput(c.valorPago) : "";
+  setPagamento(c && (c.pagamento === "pago" || c.pagamento === "parcelado") ? c.pagamento : "pendente");
+  $("f-data").value = c ? c.dataAudiencia || "" : "";
+  $("f-hora").value = c ? c.horaAudiencia || "" : "";
+  setAudiencia(c && c.saiuManifestacao ? "manif" : c && c.audienciaMarcada ? "sim" : "nao");
+  $("f-contratante").value = c ? c.contratanteNome || "" : "";
+  $("f-parentesco").value = c ? c.parentesco || "" : "";
+  $("f-telefone").value = c ? c.telefone || "" : "";
+  $("f-obs").value = c ? c.observacao || "" : "";
+  $("f-recado").value = c ? c.recado || "" : "";
+  $("f-link").value = c ? c.linkAudiencia || "" : "";
+  let ultimo = ""; try { ultimo = localStorage.getItem("custodias-quem") || ""; } catch (e) {}
+  setFechou(c ? c.fechadoPor || "" : (EQUIPE.includes(ultimo) ? ultimo : ""));
+  $("form-err").hidden = true; $("form-progress").hidden = true; $("btn-save").disabled = false;
+  renderArquivosForm();
+  try { dlgForm.showModal(); } catch (e) { dlgForm.setAttribute("open", ""); }
+  if (c) { try { existentes = await listarArquivos(c.id); renderArquivosForm(); } catch (e) {} }
+}
+$("fab").addEventListener("click", () => abrirForm(null));
+$("btn-cancel").addEventListener("click", () => dlgForm.close());
+
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const err = (m) => { $("form-err").textContent = m; $("form-err").hidden = false; };
+  $("form-err").hidden = true;
+  const autuado = $("f-autuado").value.trim();
+  if (!autuado) return err("Informe o nome do autuado.");
+  const valor = lerValor($("f-valor").value);
+  if (isNaN(valor)) return err("O valor não ficou certo. Escreva assim: 3.000,00");
+  const ehParcelado = resultado === "alvara" && pagamento === "parcelado";
+  const vezes = Math.floor(Number($("f-vezes").value)) || 0;
+  const jaPagou = lerValor($("f-japagou").value);
+  if (ehParcelado && !(vezes >= 2 && vezes <= 60)) return err("Informe em quantas vezes foi parcelado (de 2 a 60).");
+  if (ehParcelado && isNaN(jaPagou)) return err("O valor já pago não ficou certo. Escreva assim: 600,00");
+  if (ehParcelado && valor > 0 && jaPagou > valor + 0.005) return err("O valor já pago passa do valor cobrado na custódia.");
+  if (marcada && !$("f-data").value) return err("Informe o dia da audiência, ou marque \"Ainda não marcada\".");
+  if (audiencia === "manif" && !$("f-data").value) return err("Informe o dia em que saiu por manifestação.");
+  if (!fechou) return err("Escolha quem fechou a custódia.");
+  let linkLimpo = $("f-link").value.trim();
+  if (linkLimpo && !/^https?:\/\//i.test(linkLimpo)) linkLimpo = "https://" + linkLimpo;
+  if (linkLimpo && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(linkLimpo)) return err("O link da audiência não parece certo. Copie e cole o link inteiro.");
+  const antigo = editId ? custodias.find((x) => x.id === editId) : null;
+  const ref = editId ? doc(fs, "custodias", editId) : doc(colCust);
+  const agora = new Date().toISOString();
+  const body = {
+    autuado, estado: $("f-estado").value, numeroProcesso: $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
+    saiuManifestacao: audiencia === "manif",
+    audienciaMarcada: marcada,
+    dataAudiencia: (marcada || audiencia === "manif") ? $("f-data").value : "",
+    horaAudiencia: marcada ? $("f-hora").value : "",
+    contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
+    resultado, pagamento: resultado === "alvara" ? pagamento : "",
+    parcelasTotal: ehParcelado ? vezes : 0,
+    valorPago: ehParcelado ? (jaPagou || 0) : 0,
+    observacao: $("f-obs").value.trim(),
+    recado: $("f-recado").value.trim(), linkAudiencia: linkLimpo, fechadoPor: fechou,
+    // Counts in the ranking by the day it was registered (kept as-is when editing).
+    dataFechamento: antigo && antigo.dataFechamento ? antigo.dataFechamento : hoje(),
+    criadoEm: antigo && antigo.criadoEm ? antigo.criadoEm : agora, criadoPor: antigo && antigo.criadoPor ? antigo.criadoPor : (usuario ? usuario.email : ""),
+    atualizadoEm: agora, atualizadoPor: usuario ? usuario.email : "",
+  };
+  $("btn-save").disabled = true;
+  const prog = $("form-progress");
+  try {
+    if (!editId) body.qtdArquivos = 0;
+    await setDoc(ref, body, { merge: true });
+    try { localStorage.setItem("custodias-quem", fechou); if (body.estado) localStorage.setItem("custodias-uf", body.estado); } catch (e) {}
+    for (const id of remover) { await apagarArquivo(ref.id, id); }
+    let enviados = 0;
+    for (const n of novos) {
+      prog.hidden = false; prog.textContent = "Enviando arquivo " + (enviados + 1) + " de " + novos.length + "…";
+      await enviarArquivo(ref.id, n.file); enviados++;
+    }
+    const total = (await listarArquivos(ref.id)).length;
+    await updateDoc(ref, { qtdArquivos: total });
+    dlgForm.close();
+    toast(editId ? "Custódia atualizada." : "Custódia de " + autuado + " salva.");
+  } catch (e) {
+    $("btn-save").disabled = false; prog.hidden = true;
+    if (e && e.code === "permission-denied") err((prog.hidden ? "" : "A custódia foi salva, mas o arquivo não. ") + "O Firebase recusou: só quem cadastrou esta custódia e os responsáveis podem alterá-la ou anexar arquivos. (Se você é responsável, as regras do Firebase precisam ser atualizadas.)");
+    else err("Não consegui salvar tudo. Verifique a internet e tente de novo. (Erro: " + ((e && (e.code || e.message)) || "desconhecido") + ")");
+  }
+});
+
+// ---------- detail ----------
+const dlgDet = $("dlg-detail");
+async function abrirDetalhe(id) {
+  const c = custodias.find((x) => x.id === id); if (!c) return;
+  const box = $("detail"); box.replaceChildren();
+  const head = el("div", "detail-head");
+  const t = el("div"); t.style.minWidth = "0";
+  t.append(el("span", "label", "Autuado"), el("h2", null, c.autuado));
+  head.append(t, pillAud(c));
+  box.appendChild(head);
+
+  const kv = el("dl", "kv");
+  const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
+  add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
+  add("Resultado", textoResultado(c));
+  if (comAlvara(c)) add("Pagamento", parcelado(c) ? textoParcelado(c) : pagou(c) ? "Já foi realizado" : "Ainda não foi realizado");
+  add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
+  if (c.linkAudiencia && /^https?:\/\//i.test(c.linkAudiencia)) {
+    kv.appendChild(el("dt", null, "Link"));
+    const dd = el("dd"); const a = el("a", "link", "Abrir link da audiência"); a.href = c.linkAudiencia; a.target = "_blank"; a.rel = "noopener";
+    const cp = el("button", "small", "Copiar"); cp.type = "button"; cp.style.marginLeft = "8px";
+    cp.addEventListener("click", () => copiar(c.linkAudiencia, "Link copiado."));
+    dd.append(a, cp); kv.appendChild(dd);
+  }
+  add("Fechou", (c.fechadoPor || "—") + (c.dataFechamento ? " em " + fmtData(c.dataFechamento) : ""));
+  box.appendChild(kv);
+
+  if (c.observacao) { box.appendChild(el("span", "label", "Observação")); box.appendChild(el("div", "recado-full", c.observacao)); }
+  if (c.recado) { box.appendChild(el("span", "label", "Recado do familiar")); box.appendChild(el("div", "recado-full", c.recado)); }
+
+  box.appendChild(el("span", "label", "Arquivos"));
+  const files = el("div", "files"); const carregando = el("div", "muted", "Carregando arquivos…");
+  box.append(carregando, files);
+
+  const rodape = el("div", "muted"); rodape.style.fontSize = "0.8rem";
+  rodape.textContent = "Cadastrado por " + (c.criadoPor || "—") + (c.atualizadoPor && c.atualizadoPor !== c.criadoPor ? " · última alteração por " + c.atualizadoPor : "");
+  box.appendChild(rodape);
+
+  const acts = el("div", "actions sticky");
+  const bClose = el("button", null, "Fechar"); bClose.type = "button"; bClose.addEventListener("click", () => dlgDet.close());
+  const bCopy = el("button", null, "Copiar para WhatsApp"); bCopy.type = "button"; bCopy.addEventListener("click", () => copiar(resumoWhats(c), "Resumo copiado. Cole no grupo do WhatsApp."));
+  const bEdit = el("button", null, "Editar"); bEdit.type = "button"; bEdit.addEventListener("click", async () => {
+    if (!(await confirmar("Editar esta custódia?", "Você vai alterar a custódia de " + c.autuado + ". Tem certeza?", "Sim, editar"))) return;
+    dlgDet.close(); abrirForm(c);
+  });
+  const bDel = el("button", "danger", "Excluir"); bDel.type = "button";
+  bDel.addEventListener("click", async () => {
+    if (!(await confirmar("Excluir esta custódia?", "A custódia de " + c.autuado + " e todos os arquivos dela serão apagados. Isso não pode ser desfeito.", "Sim, excluir", true))) return;
+    bDel.disabled = true; bDel.textContent = "Excluindo…";
+    try {
+      const arqs = await listarArquivos(c.id);
+      for (const a of arqs) await apagarArquivo(c.id, a.id);
+      await deleteDoc(doc(fs, "custodias", c.id));
+      dlgDet.close(); toast("Custódia excluída.");
+    } catch (e) { bDel.disabled = false; bDel.textContent = "Excluir"; erroGravar(e); }
+  });
+  if (podeAlterar(c)) acts.append(bClose, bCopy, bEdit, bDel);
+  else {
+    acts.append(bClose, bCopy);
+    const aviso = el("div", "aviso", "Só quem cadastrou (" + (c.criadoPor || "outra pessoa") + ") e os responsáveis (Gabriel, Dr. Rafael e Lucas) podem editar ou excluir esta custódia.");
+    box.appendChild(aviso);
+  }
+  box.appendChild(acts);
+  try { dlgDet.showModal(); } catch (e) { dlgDet.setAttribute("open", ""); }
+
+  try {
+    const arqs = await listarArquivos(c.id);
+    carregando.remove();
+    if ((c.qtdArquivos || 0) !== arqs.length) updateDoc(doc(fs, "custodias", c.id), { qtdArquivos: arqs.length }).catch(() => {});
+    if (!arqs.length) files.replaceWith(el("div", "muted", "Nenhum arquivo enviado."));
+    arqs.forEach((a) => files.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, audio: ehAudio(a), onClick: () => abrirArquivo(c.id, a) })));
+  } catch (e) { carregando.textContent = "Não consegui carregar os arquivos."; }
+}
+
+let viewerUrl = null;
+async function abrirArquivo(custId, a) {
+  toast("Abrindo " + a.nome + "…");
+  try {
+    const blob = await baixarArquivo(custId, a);
+    if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+    viewerUrl = URL.createObjectURL(blob);
+    $("viewer-dl").href = viewerUrl; $("viewer-dl").download = a.nome;
+    if ((a.tipo || "").startsWith("image/")) {
+      $("viewer-audio").hidden = true; $("viewer-img").hidden = false;
+      $("viewer-img").src = viewerUrl; $("viewer").hidden = false; $("toast").hidden = true;
+    } else if (ehAudio(a)) {
+      $("viewer-img").hidden = true; $("viewer-audio").hidden = false;
+      $("viewer-audio-name").textContent = a.nome;
+      const pl = $("viewer-player"); $("viewer-audio-hint").hidden = true;
+      pl.onerror = () => { $("viewer-audio-hint").hidden = false; };
+      pl.src = viewerUrl; $("viewer").hidden = false; $("toast").hidden = true;
+      pl.play().catch(() => {});
+    } else {
+      const link = document.createElement("a"); link.href = viewerUrl; link.download = a.nome; link.target = "_blank"; link.rel = "noopener";
+      document.body.appendChild(link); link.click(); link.remove();
+    }
+  } catch (e) { toast("Não consegui abrir o arquivo."); }
+}
+$("viewer-close").addEventListener("click", () => { $("viewer").hidden = true; try { $("viewer-player").pause(); } catch (e) {} });
+
+// ---------- menu ----------
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").open = false; });
+
+// ---------- auth + data ----------
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
+function loginErro(e) {
+  const msgs = {
+    "auth/unauthorized-domain": "Este endereço ainda não foi autorizado no Firebase (Authentication > Configurações > Domínios autorizados).",
+    "auth/operation-not-allowed": "O login com Google ainda não foi ativado no Firebase.",
+    "auth/network-request-failed": "Sem internet. Verifique a conexão e tente de novo.",
+  };
+  $("login-err").textContent = msgs[e && e.code] || "Não consegui entrar. Tente de novo."; $("login-err").hidden = false;
+}
+$("btn-login").addEventListener("click", async () => {
+  $("login-err").hidden = true;
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) { try { await signInWithRedirect(auth, provider); } catch (e2) { loginErro(e2); } }
+    else if (!(e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"))) loginErro(e);
+  }
+});
+getRedirectResult(auth).catch(loginErro);
+$("btn-logout").addEventListener("click", () => signOut(auth));
+
+// Once per visit: fix cards that say "Sem arquivos" but do have files (older edits could reset the number).
+let contagensConferidas = false;
+async function conferirContagens() {
+  if (contagensConferidas) return; contagensConferidas = true;
+  for (const c of custodias.filter((x) => !x.qtdArquivos)) {
+    try {
+      const n = (await getDocs(collection(fs, "custodias", c.id, "arquivos"))).size;
+      if (n) await updateDoc(doc(fs, "custodias", c.id), { qtdArquivos: n });
+    } catch (e) { /* tenta na próxima visita */ }
+  }
+}
+
+function iniciar() {
+  const status = $("status"); status.hidden = false; status.textContent = "Carregando custódias…";
+  const timer = setTimeout(() => { status.textContent = "Os dados estão demorando para chegar. Verifique a internet."; }, 10000);
+  unsub = onSnapshot(colCust, { includeMetadataChanges: true }, (s) => {
+    custodias = s.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((c) => c.autuado);
+    if (!s.metadata.fromCache) { clearTimeout(timer); status.hidden = true; conferirContagens(); }
+    render();
+  }, (e) => {
+    clearTimeout(timer); status.hidden = false;
+    status.textContent = e && e.code === "permission-denied"
+      ? "Seu e-mail (" + (usuario && usuario.email) + ") ainda não tem acesso. Peça ao Gabriel para liberar."
+      : "A conexão com os dados caiu. Recarregue a página.";
+  });
+}
+
+onAuthStateChanged(auth, (user) => {
+  usuario = user;
+  if (user) {
+    $("login").hidden = true; $("app").hidden = false; $("fab").hidden = false;
+    $("user-email").textContent = user.email || "";
+    iniciar();
+  } else {
+    if (unsub) unsub(); unsub = null; custodias = []; render();
+    $("app").hidden = true; $("fab").hidden = true; $("login").hidden = false;
+  }
+});
+
+// ---------- boot ----------
+$("today-label").textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+let abaSalva = "custodias"; try { abaSalva = localStorage.getItem("custodias-aba") || "custodias"; } catch (e) {}
+aba(abaSalva === "ranking" ? "ranking" : "custodias");
+render();
+let diaAtual = hoje();
+setInterval(() => { if (hoje() !== diaAtual) { diaAtual = hoje(); $("today-label").textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); render(); } }, 60000);
+// (no offline worker in the test site)
+</script>
+</body>
+</html>

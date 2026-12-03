@@ -1,0 +1,22 @@
+/* Office look for the test site: navy + gold, dark by default.
+   html:root[data-tema] wins over each app's own :root and dark-mode media blocks. */
+html:root[data-tema="escuro"] {
+  --bg: #0d1220; --surface: #151c2e; --ink: #e8ecf5; --muted: #9aa4bb; --line: #263049;
+  --accent: #d6b450; --accent-soft: #2f2a17; --accent-2: #d6b450;
+  --ok: #5ccf94; --ok-soft: #15302a; --good: #5ccf94; --good-soft: #15302a;
+  --warn: #e9b44c; --warn-soft: #3a3115; --bad: #ff8a80; --bad-soft: #3f2024;
+  --gold: #e3c35a; --gold-soft: #3a3115;
+  --series-1: #338ced; --series-2: #e76624; --bar-1: #d6b450;
+  color-scheme: dark;
+}
+html:root[data-tema="claro"] {
+  --bg: #f3f4f7; --surface: #ffffff; --ink: #141b2d; --muted: #5d6576; --line: #dde1e8;
+  --accent: #14213d; --accent-soft: #e6eaf3; --accent-2: #c9a227;
+  --ok: #1d7a4d; --ok-soft: #e2f3ea; --good: #1d7a4d; --good-soft: #e2f3ea;
+  --warn: #9a6200; --warn-soft: #fdf1d8; --bad: #b3261e; --bad-soft: #fbe5e3;
+  --gold: #a77a00; --gold-soft: #fbf1d4;
+  --series-1: #257de0; --series-2: #f47230; --bar-1: #14213d;
+  color-scheme: light;
+}
+/* Inside the office system the left menu already says which app this is and lets you sign out. */
+html[data-embutido] #btn-logout, html[data-embutido] #btn-sair { display: none !important; }

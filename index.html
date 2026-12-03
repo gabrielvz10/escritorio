@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Escritório">
+<title>Rafael Grubert Advocacia</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Office system: fixed navy menu on the left (Escritório / Pessoal), the chosen app fills the rest. Dark by default. */
+:root { --menu: #0b1020; --menu-2: #172241; --menu-ink: #c9d1e4; --menu-muted: #7f8bab; --gold: #d6b450; --bg: #0d1220; --surface: #151c2e; --ink: #e8ecf5; --muted: #9aa4bb; --line: #263049; color-scheme: dark; }
+html[data-tema="claro"] { --menu: #14213d; --menu-2: #1d2d52; --menu-ink: #c9d1e4; --menu-muted: #8f9bb8; --gold: #c9a227; --bg: #f3f4f7; --surface: #ffffff; --ink: #141b2d; --muted: #5d6576; --line: #dde1e8; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: "Inter", system-ui, sans-serif; font-size: 14px; }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.app { display: grid; grid-template-columns: 236px minmax(0, 1fr); height: 100%; }
+.side { background: var(--menu); color: var(--menu-ink); display: flex; flex-direction: column; gap: 20px; padding: calc(18px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+.marca { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; padding: 0 6px; }
+.marca .logo { width: 36px; height: 36px; border-radius: 9px; background: var(--gold); color: #0b1020; display: grid; place-items: center; font-weight: 800; }
+.marca small { display: block; font-weight: 500; color: var(--menu-muted); font-size: 10.5px; letter-spacing: .12em; }
+.grupo { display: flex; flex-direction: column; gap: 2px; }
+.grupo .lbl { color: var(--menu-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; font-weight: 600; padding: 0 10px 6px; }
+.item { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 9px; font-weight: 500; border: 0; background: transparent; color: inherit; text-align: left; width: 100%; }
+.item:hover { background: rgba(255,255,255,.05); }
+.item[aria-current="page"] { background: var(--menu-2); color: #fff; box-shadow: inset 3px 0 0 var(--gold); }
+.item svg { width: 18px; height: 18px; flex: none; }
+.rodape { margin-top: auto; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; }
+.user { display: flex; gap: 10px; align-items: center; padding: 0 6px; min-width: 0; }
+.av { width: 32px; height: 32px; border-radius: 50%; background: #3b5bab; color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.user .em { font-size: 12px; color: var(--menu-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user .nm { color: #fff; font-weight: 600; }
+.acoes { display: flex; gap: 6px; }
+.acoes button { flex: 1; background: rgba(255,255,255,.06); color: var(--menu-ink); border: 1px solid rgba(255,255,255,.08); border-radius: 8px; padding: 8px; font-size: 13px; }
+.palco { position: relative; min-width: 0; height: 100%; background: var(--bg); }
+.palco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+.teste { position: fixed; right: 14px; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 5; background: var(--gold); color: #0b1020; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; letter-spacing: .04em; pointer-events: none; }
+/* login */
+.login { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--menu); }
+.login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px; width: min(400px, 100%); display: flex; flex-direction: column; gap: 16px; text-align: center; color: var(--ink); }
+.login-card .logo { width: 64px; height: 64px; border-radius: 16px; background: var(--gold); color: #0b1020; display: grid; place-items: center; font-weight: 800; font-size: 22px; margin: 0 auto; }
+.login-card h1 { margin: 0; font-size: 1.3rem; }
+.login-card p { margin: 0; color: var(--muted); }
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.btn-google svg { width: 18px; height: 18px; }
+.erro { color: #ff8a80; font-size: .9rem; }
+/* phones: menu becomes a bar at the bottom */
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .side { order: 2; flex-direction: row; padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)); gap: 0; overflow: visible; }
+  .marca, .grupo .lbl, .user, .rodape .acoes button span { display: none; }
+  .grupo { flex-direction: row; flex: 2; gap: 0; }
+  .item { flex-direction: column; gap: 3px; font-size: 10.5px; padding: 6px 2px; text-align: center; align-items: center; }
+  .item[aria-current="page"] { box-shadow: inset 0 3px 0 var(--gold); }
+  .rodape { margin: 0; border: 0; padding: 0; flex: 0 0 auto; }
+  .acoes { flex-direction: column; height: 100%; justify-content: center; }
+  .acoes button { padding: 6px 8px; }
+  .teste { top: auto; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+}
+</style>
+<script>
+(function () { var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {} document.documentElement.setAttribute("data-tema", t); })();
+</script>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <div class="login-card">
+    <div class="logo">RG</div>
+    <h1>Rafael Grubert Advocacia</h1>
+    <p>Sistema do escritório. Entre com a sua conta Google.</p>
+    <button class="btn-google" id="btn-login" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Entrar com Google
+    </button>
+    <div class="erro" id="login-err" hidden></div>
+  </div>
+</div>
+
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <div class="marca"><div class="logo">RG</div><div>Rafael Grubert<small>ADVOCACIA</small></div></div>
+    <nav class="grupo" id="grupo-escritorio" aria-label="Escritório">
+      <div class="lbl">Escritório</div>
+      <button class="item" data-app="custodias" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/></svg><span>Custódias</span></button>
+      <button class="item" data-app="documentos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Gerador de contratos</span></button>
+    </nav>
+    <nav class="grupo" aria-label="Pessoal">
+      <div class="lbl">Pessoal</div>
+      <button class="item" data-app="cobrancas" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span>Cobranças</span></button>
+      <button class="item" data-app="ganhos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Meus ganhos</span></button>
+    </nav>
+    <div class="rodape">
+      <div class="user"><div class="av" id="av">G</div><div style="min-width:0"><div class="nm" id="nome-user">—</div><div class="em" id="email-user"></div></div></div>
+      <div class="acoes">
+        <button type="button" id="btn-tema" aria-label="Trocar claro/escuro">🌙 <span>Escuro</span></button>
+        <button type="button" id="btn-sair" aria-label="Sair">⎋ <span>Sair</span></button>
+      </div>
+    </div>
+  </aside>
+  <main class="palco"><iframe id="quadro" title="Aplicativo" src="about:blank"></iframe></main>
+</div>
+<div class="teste" id="selo">VERSÃO DE TESTE</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const fbApp = initializeApp({
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+});
+const auth = getAuth(fbApp);
+const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+const $ = (id) => document.getElementById(id);
+
+// ---------- menu ----------
+const APPS = ["custodias", "documentos", "cobrancas", "ganhos"];
+function abrir(app) {
+  if (!APPS.includes(app)) app = "custodias";
+  document.querySelectorAll(".item").forEach((b) => b.setAttribute("aria-current", b.dataset.app === app ? "page" : "false"));
+  const alvo = app + "/";
+  if (!$("quadro").src.endsWith("/" + alvo)) $("quadro").src = alvo;
+  try { localStorage.setItem("escritorio-app", app); } catch (e) {}
+  if (location.hash !== "#" + app) history.replaceState(null, "", "#" + app);
+}
+document.querySelectorAll(".item").forEach((b) => b.addEventListener("click", () => abrir(b.dataset.app)));
+window.addEventListener("hashchange", () => abrir(location.hash.slice(1)));
+
+// ---------- light / dark ----------
+function aplicarTema(t) {
+  document.documentElement.setAttribute("data-tema", t);
+  $("btn-tema").replaceChildren(document.createTextNode(t === "escuro" ? "☀ " : "🌙 "), Object.assign(document.createElement("span"), { textContent: t === "escuro" ? "Claro" : "Escuro" }));
+  try { localStorage.setItem("escritorio-tema", t); } catch (e) {}
+  // apps inside the frame follow right away (same site, so the frame can be reached)
+  try { $("quadro").contentDocument.documentElement.setAttribute("data-tema", t); } catch (e) {}
+}
+$("btn-tema").addEventListener("click", () => aplicarTema(document.documentElement.getAttribute("data-tema") === "escuro" ? "claro" : "escuro"));
+$("quadro").addEventListener("load", () => { try { $("quadro").contentDocument.documentElement.setAttribute("data-tema", document.documentElement.getAttribute("data-tema")); } catch (e) {} });
+aplicarTema(document.documentElement.getAttribute("data-tema") || "escuro");
+
+// ---------- login ----------
+const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: "select_account" });
+function loginErro(e) { $("login-err").textContent = e && e.code === "auth/network-request-failed" ? "Sem internet." : "Não consegui entrar. Tente de novo."; $("login-err").hidden = false; }
+$("btn-login").addEventListener("click", async () => {
+  $("login-err").hidden = true;
+  try { await signInWithPopup(auth, provider); }
+  catch (e) {
+    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) { try { await signInWithRedirect(auth, provider); } catch (e2) { loginErro(e2); } }
+    else if (!(e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"))) loginErro(e);
+  }
+});
+getRedirectResult(auth).catch(loginErro);
+$("btn-sair").addEventListener("click", () => signOut(auth));
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { $("app").hidden = true; $("login").hidden = false; $("quadro").src = "about:blank"; return; }
+  $("login").hidden = true; $("app").hidden = false;
+  const nome = (user.displayName || user.email || "").split(" ")[0];
+  $("nome-user").textContent = nome; $("email-user").textContent = user.email || ""; $("av").textContent = (nome[0] || "?").toUpperCase();
+  // Office apps only for the team: ask Firebase (its rules hold the team list)
+  let equipe = true;
+  try { await getDocs(query(collection(fs, "custodias"), limit(1))); } catch (e) { equipe = !(e && e.code === "permission-denied"); }
+  $("grupo-escritorio").hidden = !equipe;
+  let inicial = location.hash.slice(1);
+  if (!APPS.includes(inicial)) { try { inicial = localStorage.getItem("escritorio-app") || ""; } catch (e) {} }
+  if (!equipe && (inicial === "custodias" || inicial === "documentos" || !APPS.includes(inicial))) inicial = "cobrancas";
+  abrir(inicial || "custodias");
+});
+</script>
+</body>
+</html>
