@@ -258,7 +258,7 @@ function carregarScript(src) {
 }
 const LIB = {
   pdfmake: "https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js",
-  pdf: "pdf.js",
+  pdf: "pdf.js?v=2",
   pizzip: "https://cdn.jsdelivr.net/npm/pizzip@3.3.0/dist/pizzip.min.js",
   docxtemplater: "https://cdn.jsdelivr.net/npm/docxtemplater@3.71.1/build/docxtemplater.js",
   jszip: "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
@@ -642,6 +642,36 @@ function baixar(blob, nome) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
+// Same as the PDF: body paragraphs a few points apart (682, 720, 879, 971 twips) all get the most common indent.
+function alinharRecuosWord(xml) {
+  const attr = (t, n) => { const m = t.match(new RegExp('w:' + n + '="(-?\\d+)"')); return m ? Number(m[1]) : null; };
+  const noCorpo = (t) => { const l = attr(t, "left"); return l >= 500 && l <= 1100; };
+  const corpo = (xml.match(/<w:ind [^>]*\/>/g) || []).filter(noCorpo);
+  const moda = (vals) => { const c = {}; vals.forEach((v) => (c[v] = (c[v] || 0) + 1)); const [v, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0] || []; return [Number(v), n || 0]; };
+  const [esq, n] = moda(corpo.map((t) => attr(t, "left")));
+  if (n < 3) return xml;
+  const [dir] = moda(corpo.map((t) => attr(t, "right")).filter((v) => v != null && v < 800));
+  // spaces typed at the start of a line (after a line break) push that line to the right: drop them
+  xml = xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => {
+    if (!p.includes("<w:br/>")) return p;
+    let inicio = false;
+    return p.replace(/<w:br\/>|(<w:t(?: [^>]*)?>)([^<]*)(<\/w:t>)/g, (m, a, txt, z) => {
+      if (m === "<w:br/>") { inicio = true; return m; }
+      if (!inicio) return m;
+      const novo = txt.replace(/^\s+/, "");
+      if (novo) inicio = false;
+      return a + novo + z;
+    });
+  });
+  return xml.replace(/<w:ind [^>]*\/>/g, (t) => {
+    if (!noCorpo(t)) return t;
+    const r = attr(t, "right"), f = attr(t, "firstLine"), h = attr(t, "hanging");
+    let novo = '<w:ind w:left="' + esq + '" w:right="' + (r != null && r >= 800 ? r : (dir || 0)) + '"';
+    if (f != null && f >= 100) novo += ' w:firstLine="' + f + '"';
+    if (h != null) novo += ' w:hanging="' + h + '"';
+    return novo + "/>";
+  });
+}
 async function gerar(tipo) {
   const msg = $("acoes-msg");
   const faltando = validarTudo();
@@ -657,7 +687,10 @@ async function gerar(tipo) {
     const d = dadosDoDocumento(); d.__titulo = atual.modelo.titulo;
     if (tipo === "word") {
       await carregarScript(LIB.pizzip); await carregarScript(LIB.docxtemplater);
-      const docx = new window.docxtemplater(new PizZip(atual.arquivos.docx, { base64: true }), { paragraphLoop: true, linebreaks: true, nullGetter: () => "" });
+      const zip = new PizZip(atual.arquivos.docx, { base64: true });
+      const xml = zip.file("word/document.xml");
+      if (xml) zip.file("word/document.xml", alinharRecuosWord(xml.asText()));
+      const docx = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => "" });
       docx.render(d);
       baixar(docx.getZip().generate({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), nomeArquivo("docx"));
     } else {

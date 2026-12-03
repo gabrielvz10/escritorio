@@ -38,6 +38,21 @@
     return out;
   }
 
+  // Word models often have body paragraphs a few points apart (34, 36, 44, 48 pt), so clauses don't line up.
+  // The most common body indent wins and close ones snap to it (only when the model clearly has one).
+  function recuoPadrao(blocks) {
+    const corpo = blocks.filter((b) => b.t === "p" && !b.empty && b.a !== "center" && b.a !== "right" && b.il >= 25 && b.il <= 55);
+    const moda = (vals) => { const c = {}; vals.forEach((v) => (c[v] = (c[v] || 0) + 1)); const [v, n] = Object.entries(c).sort((a, d) => d[1] - a[1])[0] || []; return [Number(v), n || 0]; };
+    const [il, n] = moda(corpo.map((b) => b.il));
+    if (n < 3) return null;
+    const [ir] = moda(corpo.map((b) => b.ir).filter((v) => v < 40));
+    return { il, ir: ir || 0 };
+  }
+  function alinhar(b, padrao) {
+    if (!padrao || b.t !== "p" || b.a === "center" || b.a === "right" || !(b.il >= 25 && b.il <= 55)) return b;
+    return { ...b, il: padrao.il, fi: b.fi > 0 && b.fi < 5 ? 0 : b.fi, ir: b.ir < 40 ? padrao.ir : b.ir };
+  }
+
   function paragrafo(b, dados, extraTopo) {
     if (b.empty != null && !(b.runs || []).length) {
       return { text: " ", fontSize: b.empty, font: "LiberationSans", lineHeight: lh(b, "LiberationSans", b.empty), margin: [b.il || 0, (b.sb || 0) + (extraTopo || 0), b.ir || 0, b.sa || 0] };
@@ -89,7 +104,8 @@
     const content = [];
     let quebra = false, pagina = 0;
     const topos = layout.topoTexto || [];
-    layout.blocks.forEach((b) => {
+    const padrao = recuoPadrao(layout.blocks);
+    layout.blocks.map((b) => alinhar(b, padrao)).forEach((b) => {
       if (b.t === "pb") { quebra = true; return; }
       let extra = 0;
       if (b.inicioPagina) {
