@@ -217,8 +217,8 @@ textarea { resize: vertical; min-height: 70px; }
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="logica.js"></script>
-<script src="catalogo.js"></script>
+<script src="logica.js?v=3"></script>
+<script src="catalogo.js?v=3"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -363,7 +363,7 @@ function abrirModelo(m) {
     if (c.tipo === "data") atual.valores[c.id] = c.padraoHoje ? hoje() : "";
     else if (c.tipo === "escolha") atual.valores[c.id] = c.padrao || "";
     else if (c.tipo === "nomes") atual.valores[c.id] = [""];
-    else if (c.tipo === "pagamento") atual.valores[c.id] = { forma: "avista", dataPagamento: hoje(), parcelas: "", primeiroVencimento: "", entrada: "", dataEntrada: hoje(), texto: "" };
+    else if (c.tipo === "pagamento") atual.valores[c.id] = { forma: (c.formas || ["avista"])[0], dataPagamento: hoje(), parcelas: "", primeiroVencimento: "", entrada: "", dataEntrada: hoje(), texto: "" };
     else atual.valores[c.id] = "";
   }));
   $("sheet-titulo").textContent = m.titulo;
@@ -472,7 +472,8 @@ function montarPagamento(c, f) {
   const v = atual.valores[c.id];
   f.appendChild(el("span", "flabel", c.rotulo));
   const seg = el("div", "seg");
-  const formas = [["avista", "À vista"], ["parcelado", "Parcelado"], ["entrada", "Entrada + parcelas"], ["livre", "Escrever do meu jeito"]];
+  const formas = [["exito", "No êxito"], ["avista", "À vista"], ["parcelado", "Parcelado"], ["entrada", "Entrada + parcelas"], ["livre", "Escrever do meu jeito"]]
+    .filter(([k]) => (c.formas || ["avista", "parcelado", "entrada", "livre"]).includes(k));
   const sub = el("div"); sub.style.display = "flex"; sub.style.flexDirection = "column"; sub.style.gap = "10px";
   const frase = el("div", "frase");
   const campo = (rot, tipo, chave, ph) => {
@@ -509,6 +510,7 @@ function montarPagamento(c, f) {
     atualizarFrase();
   };
   const atualizarFrase = () => { const r = fraseOuErro(); frase.textContent = r.frase ? "No contrato sai: " + r.frase : r.erro; frase.style.color = r.frase ? "" : "var(--muted)"; };
+  atual.atualizarFrase = atualizarFrase;   // the value field changes the sentence too
   desenhar();
   f.append(seg, sub, frase, Object.assign(el("span", "erro"), { hidden: true }));
   return f;
@@ -519,6 +521,7 @@ function fraseOuErro() {
   if (!v) return { erro: "" };
   if (v.forma === "livre") return (v.texto || "").trim() ? { frase: v.texto.trim() } : { erro: "Escreva como vai ser pago." };
   if (isNaN(valor)) return { erro: "Preencha o valor do contrato para montar a frase." };
+  if (v.forma === "exito") return { frase: L.frasePagamento({ forma: "exito", valor }) };
   if (v.forma === "avista") return v.dataPagamento ? { frase: L.frasePagamento({ forma: "avista", valor, dataPagamento: v.dataPagamento }) } : { erro: "Escolha a data do pagamento." };
   const n = Math.floor(Number(v.parcelas));
   if (!(n >= 1 && n <= 120)) return { erro: "Informe o número de parcelas." };
@@ -585,6 +588,7 @@ function dadosDoDocumento() {
 // ---------- preview (from the same layout used for the PDF) ----------
 function atualizarPrevia() {
   if (!atual) return;
+  if (atual.atualizarFrase) atual.atualizarFrase();
   const box = $("previa");
   if (!atual.arquivos) { if (!box.childElementCount) box.appendChild(el("p", null, "Carregando o modelo…")); return; }
   const d = dadosDoDocumento();

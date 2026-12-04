@@ -31,6 +31,11 @@
   const MODELOS = [
     { id: "contrato-habeas-corpus", titulo: "Contrato de Habeas Corpus", tipo: "Contrato", estados: ["ES", "MG", "MT", "DF"],
       grupos: [["Contratante", CONTRATANTE], ["Custodiado e processo", CUSTODIADO], ["Honorários", HONORARIOS], ["Data", DATA]] },
+    { id: "contrato-hc-exito-fianca", titulo: "Habeas Corpus Fiança (no êxito)", tipo: "Contrato", estados: ["ES", "MG", "MT", "DF"],
+      grupos: [["Contratante", CONTRATANTE], ["Custodiado e processo", CUSTODIADO], ["Honorários", [
+        { id: "valor", rotulo: "Valor do contrato (R$)", tipo: "valor" },
+        { id: "pagamento", rotulo: "Forma de pagamento", tipo: "pagamento", formas: ["exito", "avista", "parcelado", "entrada", "livre"] },
+      ]], ["Data", DATA]] },
     { id: "contrato-audiencia-custodia", titulo: "Contrato de Audiência de Custódia", tipo: "Contrato", estados: ["ES", "MG", "MT", "DF"],
       grupos: [["Contratante", CONTRATANTE], ["Custodiado e processo", [...CUSTODIADO, { id: "data_audiencia", rotulo: "Data da audiência de custódia", tipo: "data", padraoHoje: true }]], ["Honorários", HONORARIOS], ["Data", DATA]] },
     { id: "contrato-acompanhamento-processo", titulo: "Contrato de Acompanhamento do Processo", tipo: "Contrato", estados: ["ES", "MG", "MT", "DF"],

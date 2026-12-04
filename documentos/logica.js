@@ -106,6 +106,7 @@
   function frasePagamento(p) {
     const total = reaisCompleto(p.valor);
     if (p.forma === "livre") return String(p.texto || "").trim();
+    if (p.forma === "exito") return "O valor de " + total + " será devido somente em caso de êxito na obtenção da quebra da fiança por meio de Habeas Corpus (HC), devendo o pagamento ser realizado integralmente após a obtenção do resultado favorável.";
     if (p.forma === "avista") return "O valor total é de " + total + ", com pagamento previsto para o dia " + dataCurta(p.dataPagamento) + ".";
     const n = Number(p.parcelas);
     const diaVenc = Number(p.primeiroVencimento.split("-")[2]);
