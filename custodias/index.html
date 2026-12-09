@@ -589,7 +589,7 @@ function pillResultado(c) {
 }
 function pillPagamento(c) {
   if (!devePagar(c)) return null;
-  if (c.pagamentoAntecipado === "avista") return el("span", "pill ok", "Pago antecipado");
+  if (c.pagamentoAntecipado === "avista") return el("span", "pill ok", "Pagamento antecipado");
   if (parcelado(c)) {
     const p = parc(c), nome = antecipado(c) ? "Antecipado · parcelado" : "Parcelado";
     if (p.quitado) return el("span", "pill ok", nome + " · quitado");
