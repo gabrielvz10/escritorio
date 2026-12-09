@@ -309,6 +309,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
         <option value="pendente">Pagamento pendente</option>
         <option value="pago">Pagamento realizado</option>
         <option value="parcelado">Pagamento parcelado</option>
+        <option value="antecipado">Pagamento antecipado</option>
         <option value="alvara">Recebeu alvará</option>
         <option value="presa">Ficou preso</option>
         <option value="todas">Todas</option>
@@ -369,6 +370,22 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
         <div class="field" id="campo-hora"><label for="f-hora">Hora</label><input id="f-hora" type="time"></div>
       </div>
     </fieldset>
+
+    <div class="field">
+      <span class="flabel">Pagamento antecipado</span>
+      <div class="seg seg3" id="seg-antecipado">
+        <button type="button" data-v="" aria-pressed="true">Não</button>
+        <button type="button" data-v="avista" aria-pressed="false">Sim, à vista</button>
+        <button type="button" data-v="parcelado" aria-pressed="false">Sim, parcelado</button>
+      </div>
+      <div id="campo-ant-parcelas" class="parcelas" hidden>
+        <div class="grid2 nostack">
+          <div class="field"><label for="f-ant-vezes">Em quantas vezes</label><input id="f-ant-vezes" type="number" inputmode="numeric" min="2" max="60" placeholder="Ex.: 5"></div>
+          <div class="field"><label for="f-ant-japagou">Quanto já pagou (R$)</label><input id="f-ant-japagou" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+        </div>
+        <div class="parc-resumo" id="ant-resumo"></div>
+      </div>
+    </div>
 
     <div class="field">
       <span class="flabel">Resultado da audiência</span>
@@ -547,12 +564,20 @@ function parc(c) {
   const falta = Math.max(0, total - pago);
   return { total, vezes, pago, valorParcela, pagas, falta, quitado: total > 0 && pago >= total - 0.005 };
 }
-const parcelado = (c) => comAlvara(c) && c.pagamento === "parcelado";
-const pagou = (c) => comAlvara(c) && (c.pagamento === "pago" || (parcelado(c) && parc(c).quitado));
-const pendente = (c) => comAlvara(c) && !pagou(c);
+// Paid in advance (before the hearing): "avista" or "parcelado". When set, it replaces the after-alvará payment.
+const antecipado = (c) => c.pagamentoAntecipado === "avista" || c.pagamentoAntecipado === "parcelado";
+const parcelado = (c) => antecipado(c) ? c.pagamentoAntecipado === "parcelado" : comAlvara(c) && c.pagamento === "parcelado";
+const pagou = (c) => antecipado(c) ? (c.pagamentoAntecipado === "avista" || parc(c).quitado) : comAlvara(c) && (c.pagamento === "pago" || (parcelado(c) && parc(c).quitado));
+const devePagar = (c) => comAlvara(c) || antecipado(c);
+const pendente = (c) => devePagar(c) && !pagou(c);
+function textoPagamento(c) {
+  if (c.pagamentoAntecipado === "avista") return "Pago antecipado, à vista";
+  if (parcelado(c)) return textoParcelado(c);
+  return pagou(c) ? "Já foi realizado" : "Ainda não foi realizado";
+}
 function textoParcelado(c) {
   const p = parc(c);
-  let t = "Parcelado" + (p.vezes ? " em " + p.vezes + "x" + (p.valorParcela ? " de " + dinheiro(p.valorParcela) : "") : "");
+  let t = (antecipado(c) ? "Antecipado, parcelado" : "Parcelado") + (p.vezes ? " em " + p.vezes + "x" + (p.valorParcela ? " de " + dinheiro(p.valorParcela) : "") : "");
   if (p.pago) t += " · já pagou " + dinheiro(p.pago) + (p.vezes && p.valorParcela ? " (" + p.pagas + " de " + p.vezes + ")" : "");
   if (p.total) t += p.quitado ? " · quitado" : " · falta " + dinheiro(p.falta);
   return t;
@@ -563,11 +588,12 @@ function pillResultado(c) {
   return null;
 }
 function pillPagamento(c) {
-  if (!comAlvara(c)) return null;
+  if (!devePagar(c)) return null;
+  if (c.pagamentoAntecipado === "avista") return el("span", "pill ok", "Pago antecipado");
   if (parcelado(c)) {
-    const p = parc(c);
-    if (p.quitado) return el("span", "pill ok", "Parcelado · quitado");
-    return el("span", "pill warn", "Parcelado" + (p.vezes ? " " + p.pagas + "/" + p.vezes : "") + (p.total ? " · falta " + dinheiro(p.falta) : ""));
+    const p = parc(c), nome = antecipado(c) ? "Antecipado · parcelado" : "Parcelado";
+    if (p.quitado) return el("span", "pill ok", nome + " · quitado");
+    return el("span", "pill warn", nome + (p.vezes ? " " + p.pagas + "/" + p.vezes : "") + (p.total ? " · falta " + dinheiro(p.falta) : ""));
   }
   return pagou(c) ? el("span", "pill ok", "Pago") : el("span", "pill warn", "Pagamento pendente");
 }
@@ -610,7 +636,7 @@ function resumoWhats(c) {
   if (c.estado) l.push("*Estado:* " + nomeUF(c.estado));
   if (c.numeroProcesso) l.push("*Processo:* " + c.numeroProcesso);
   if (Number(c.valor) > 0) l.push("*Valor:* " + dinheiro(c.valor));
-  if (comAlvara(c)) l.push("*Pagamento:* " + (parcelado(c) ? textoParcelado(c) : pagou(c) ? "realizado" : "ainda não realizado"));
+  if (devePagar(c)) l.push("*Pagamento:* " + (antecipado(c) ? textoPagamento(c) : parcelado(c) ? textoParcelado(c) : pagou(c) ? "realizado" : "ainda não realizado"));
   if (c.crime) l.push("*Crime:* " + c.crime);
   if (c.forum) l.push("*Fórum:* " + c.forum);
   l.push("*Audiência:* " + textoAud(c));
@@ -651,6 +677,7 @@ function renderLista() {
     if (f === "pendente" && !pendente(c)) return false;
     if (f === "pago" && !pagou(c)) return false;
     if (f === "parcelado" && !parcelado(c)) return false;
+    if (f === "antecipado" && !antecipado(c)) return false;
     if ((f === "alvara" || f === "presa") && c.resultado !== f) return false;
     if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.observacao, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
     return true;
@@ -729,7 +756,7 @@ function renderRanking() {
     ["Audiências no mês", doMes.length, aguard ? aguard + " aguardando resultado" : "todas com resultado", ""],
     ["Receberam alvará", alv, "", "ok"],
     ["Ficaram presos", presos, "", "bad"],
-    ["Pagaram", pagos, alv ? "de " + alv + " com alvará" : "", "ok"],
+    ["Pagaram", pagos, (() => { const dev = doMes.filter(devePagar).length; return dev === alv ? (alv ? "de " + alv + " com alvará" : "") : "de " + dev + " com alvará ou antecipado"; })(), "ok"],
     ["Pagamentos pendentes", pend, "", pend ? "warn" : ""],
   ].forEach(([l, v, sub, cls]) => {
     const d = el("div", "stat" + (cls ? " " + cls : ""));
@@ -895,7 +922,7 @@ function tileArquivo({ nome, thumb, onClick, onRemove, audio }) {
 }
 
 // ---------- form ----------
-let editId = null, novos = [], existentes = [], remover = new Set(), fechou = "", marcada = false, resultado = "", pagamento = "pendente";
+let editId = null, novos = [], existentes = [], remover = new Set(), fechou = "", marcada = false, resultado = "", pagamento = "pendente", antecip = "";
 const dlgForm = $("dlg-form");
 
 EQUIPE.forEach((p) => {
@@ -918,7 +945,19 @@ function setAudiencia(v) {
 const setMarcada = (v) => setAudiencia(v ? "sim" : "nao");
 $("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setAudiencia(b.dataset.v)));
 function setGrupo(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
-function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); $("campo-pagamento").hidden = v !== "alvara"; }
+function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); $("campo-pagamento").hidden = v !== "alvara" || !!antecip; }
+function setAntecipado(v) { antecip = v; setGrupo("seg-antecipado", v); $("campo-ant-parcelas").hidden = v !== "parcelado"; setResultado(resultado); resumoAntecipado(); }
+function resumoAntecipado() {
+  const box = $("ant-resumo");
+  if (antecip !== "parcelado") { box.textContent = ""; return; }
+  const total = lerValor($("f-valor").value), vezes = Math.floor(Number($("f-ant-vezes").value)) || 0, pago = lerValor($("f-ant-japagou").value) || 0;
+  if (!(total > 0)) { box.textContent = "Preencha o valor cobrado na custódia (lá em cima) para ver as parcelas."; return; }
+  const linhas = [];
+  if (vezes >= 2) linhas.push(vezes + "x de " + dinheiro(total / vezes));
+  if (!isNaN(pago)) linhas.push("Já pagou " + dinheiro(pago) + " · Falta " + dinheiro(Math.max(0, total - pago)));
+  box.textContent = linhas.join("\n"); box.style.whiteSpace = "pre-line";
+}
+["f-ant-vezes", "f-ant-japagou", "f-valor"].forEach((id) => $(id).addEventListener("input", resumoAntecipado));
 function setPagamento(v) { pagamento = v; setGrupo("seg-pagamento", v); $("campo-parcelas").hidden = v !== "parcelado"; resumoParcelas(); }
 function resumoParcelas() {
   const box = $("parc-resumo");
@@ -933,6 +972,7 @@ function resumoParcelas() {
 ["f-vezes", "f-japagou", "f-valor"].forEach((id) => $(id).addEventListener("input", resumoParcelas));
 $("seg-resultado").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setResultado(b.dataset.v)));
 $("seg-pagamento").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setPagamento(b.dataset.v)));
+$("seg-antecipado").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setAntecipado(b.dataset.v)));
 
 function renderArquivosForm() {
   const box = $("form-files"); box.replaceChildren();
@@ -968,10 +1008,15 @@ async function abrirForm(c) {
   $("f-valor").value = c ? valorInput(c.valor) : "";
   $("f-crime").value = c ? c.crime || "" : "";
   $("f-forum").value = c ? c.forum || "" : "";
+  const antC = c && antecipado(c) ? c.pagamentoAntecipado : "";
+  antecip = antC;
   setResultado(c ? c.resultado || "" : "");
-  $("f-vezes").value = c && c.parcelasTotal ? c.parcelasTotal : "";
-  $("f-japagou").value = c && Number(c.valorPago) > 0 ? valorInput(c.valorPago) : "";
+  $("f-vezes").value = !antC && c && c.parcelasTotal ? c.parcelasTotal : "";
+  $("f-japagou").value = !antC && c && Number(c.valorPago) > 0 ? valorInput(c.valorPago) : "";
   setPagamento(c && (c.pagamento === "pago" || c.pagamento === "parcelado") ? c.pagamento : "pendente");
+  $("f-ant-vezes").value = antC === "parcelado" && c.parcelasTotal ? c.parcelasTotal : "";
+  $("f-ant-japagou").value = antC === "parcelado" && Number(c.valorPago) > 0 ? valorInput(c.valorPago) : "";
+  setAntecipado(antC);
   $("f-data").value = c ? c.dataAudiencia || "" : "";
   $("f-hora").value = c ? c.horaAudiencia || "" : "";
   setAudiencia(c && c.saiuManifestacao ? "manif" : c && c.audienciaMarcada ? "sim" : "nao");
@@ -999,9 +1044,10 @@ $("form").addEventListener("submit", async (ev) => {
   if (!autuado) return err("Informe o nome do autuado.");
   const valor = lerValor($("f-valor").value);
   if (isNaN(valor)) return err("O valor não ficou certo. Escreva assim: 3.000,00");
-  const ehParcelado = resultado === "alvara" && pagamento === "parcelado";
-  const vezes = Math.floor(Number($("f-vezes").value)) || 0;
-  const jaPagou = lerValor($("f-japagou").value);
+  const antParc = antecip === "parcelado";
+  const ehParcelado = antParc || (!antecip && resultado === "alvara" && pagamento === "parcelado");
+  const vezes = Math.floor(Number($(antParc ? "f-ant-vezes" : "f-vezes").value)) || 0;
+  const jaPagou = lerValor($(antParc ? "f-ant-japagou" : "f-japagou").value);
   if (ehParcelado && !(vezes >= 2 && vezes <= 60)) return err("Informe em quantas vezes foi parcelado (de 2 a 60).");
   if (ehParcelado && isNaN(jaPagou)) return err("O valor já pago não ficou certo. Escreva assim: 600,00");
   if (ehParcelado && valor > 0 && jaPagou > valor + 0.005) return err("O valor já pago passa do valor cobrado na custódia.");
@@ -1021,7 +1067,8 @@ $("form").addEventListener("submit", async (ev) => {
     dataAudiencia: (marcada || audiencia === "manif") ? $("f-data").value : "",
     horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
-    resultado, pagamento: resultado === "alvara" ? pagamento : "",
+    resultado, pagamento: resultado === "alvara" && !antecip ? pagamento : "",
+    pagamentoAntecipado: antecip,
     parcelasTotal: ehParcelado ? vezes : 0,
     valorPago: ehParcelado ? (jaPagou || 0) : 0,
     observacao: $("f-obs").value.trim(),
@@ -1069,7 +1116,7 @@ async function abrirDetalhe(id) {
   const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
   add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
   add("Resultado", textoResultado(c));
-  if (comAlvara(c)) add("Pagamento", parcelado(c) ? textoParcelado(c) : pagou(c) ? "Já foi realizado" : "Ainda não foi realizado");
+  if (devePagar(c)) add("Pagamento", textoPagamento(c));
   add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
   if (c.linkAudiencia && /^https?:\/\//i.test(c.linkAudiencia)) {
     kv.appendChild(el("dt", null, "Link"));
