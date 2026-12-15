@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda do Escritório</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: month header + big month grid on the left, the chosen day's items on the right (stacked on phones). */
+:root {
+  --bg: #f3f4f7; --surface: #ffffff; --ink: #141b2d; --muted: #5d6576; --line: #dde1e8;
+  --accent: #14213d; --accent-soft: #e6eaf3;
+  --ok: #1d7a4d; --ok-soft: #e2f3ea; --warn: #9a6200; --warn-soft: #fdf1d8; --bad: #b3261e; --bad-soft: #fbe5e3;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, monospace;
+  /* one colour per kind of item */
+  --k-cust: #2f6fdc; --k-cust-soft: #e4ecfb;
+  --k-cob: #d23b3b; --k-cob-soft: #fbe4e4;
+  --k-evt: #1e9a52; --k-evt-soft: #ddf3e6;
+  color-scheme: light;
+}
+html[data-tema="escuro"] {
+  --k-cust: #7fb0ff; --k-cust-soft: rgba(127,176,255,.14);
+  --k-cob: #ff7676; --k-cob-soft: rgba(255,118,118,.15);
+  --k-evt: #5bd68c; --k-evt-soft: rgba(91,214,140,.15);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+[hidden] { display: none !important; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; }
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+.muted { color: var(--muted); }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button.small { padding: 5px 10px; font-size: 0.85rem; }
+button.danger { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; }
+textarea { resize: vertical; min-height: 80px; }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 22px max(16px, env(safe-area-inset-left, 0px)) 60px; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sub { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+
+.barra { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mes-nav { display: flex; align-items: center; gap: 6px; }
+.mes-nav button.seta { width: 40px; height: 40px; padding: 0; font-size: 1.2rem; display: grid; place-items: center; }
+.mes-nome { font-family: var(--f-display); font-weight: 600; font-size: 1.25rem; min-width: 210px; text-align: center; text-transform: capitalize; }
+.legenda { display: flex; gap: 14px; flex-wrap: wrap; margin-left: auto; font-size: 0.85rem; color: var(--muted); }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.k-cust { --k: var(--k-cust); --ks: var(--k-cust-soft); }
+.k-cob { --k: var(--k-cob); --ks: var(--k-cob-soft); }
+.k-evt { --k: var(--k-evt); --ks: var(--k-evt-soft); }
+.dot.k-cust, .dot.k-cob, .dot.k-evt { background: var(--k); }
+
+.corpo { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .corpo { grid-template-columns: minmax(0, 1fr); } }
+
+/* Calendar */
+.cal { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.semana div { padding: 10px 10px 8px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dia { min-height: 118px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px; text-align: left; border-radius: 0; background: transparent; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dia:nth-child(7n) { border-right: 0; }
+.dia:hover { background: var(--accent-soft); border-color: var(--line); }
+.dia.fora { color: var(--muted); opacity: .45; }
+.dia .n { font-family: var(--f-display); font-weight: 600; font-size: 0.95rem; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
+.dia.hoje .n { background: var(--accent); color: var(--surface); }
+.dia.sel { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.chip { display: flex; align-items: center; gap: 5px; font-size: 0.76rem; line-height: 1.25; padding: 3px 6px; border-radius: 6px; background: var(--ks); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chip b { color: var(--k); font-weight: 600; flex: none; }
+.chip span { overflow: hidden; text-overflow: ellipsis; }
+.mais { font-size: 0.74rem; color: var(--muted); padding-left: 6px; }
+.pontos { display: none; gap: 3px; justify-content: center; }
+
+/* Day panel */
+.painel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
+.painel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.painel-head h2 { font-size: 1.15rem; text-transform: capitalize; }
+.itens { display: flex; flex-direction: column; gap: 10px; }
+.item { border: 1px solid var(--line); border-left: 4px solid var(--k); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.item-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.tipo { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: var(--k); }
+.item h3 { font-size: 1rem; overflow-wrap: anywhere; margin-top: 2px; }
+.hora { font-family: var(--f-num); font-size: 0.85rem; color: var(--k); background: var(--ks); padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; font-size: 0.88rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.nota { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 0.86rem; white-space: pre-wrap; }
+.item-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); }
+.acoes { display: flex; gap: 6px; }
+.trava { display: inline-flex; align-items: center; gap: 5px; }
+.trava svg { width: 14px; height: 14px; flex-shrink: 0; }
+.pill { display: inline-block; font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.vazio { border: 1px dashed var(--line); border-radius: 12px; padding: 22px 14px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+
+/* Dialog */
+dialog { border: 1px solid var(--line); border-radius: 16px; padding: 0; background: var(--surface); color: var(--ink); width: min(480px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
+.sheet { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 0.85rem; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sheet-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+.erro { color: var(--bad); font-size: 0.88rem; }
+.aviso { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 50; max-width: calc(100vw - 32px); }
+
+/* Phones: compact month with dots, the day list below */
+@media (max-width: 640px) {
+  .wrap { padding-top: 16px; gap: 12px; }
+  .mes-nome { min-width: 0; font-size: 1.1rem; }
+  .barra { justify-content: space-between; }
+  .legenda { margin-left: 0; width: 100%; gap: 12px; font-size: 0.8rem; }
+  .dia { min-height: 58px; padding: 6px 2px; align-items: center; gap: 4px; }
+  .dia .chip, .dia .mais { display: none; }
+  .dia .pontos { display: flex; }
+  .dia .n { width: 30px; height: 30px; font-size: 0.9rem; }
+  .semana div { padding: 8px 0; text-align: center; font-size: 0.66rem; }
+  .painel { position: static; padding: 14px; }
+  #btn-novo-topo { display: none; }
+}
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script>
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+  window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Agenda do Escritório</h1><div class="sub">Custódias, vencimentos e compromissos da equipe.</div></div>
+    <button class="primary" id="btn-novo-topo" type="button">+ Novo compromisso</button>
+  </header>
+
+  <div class="aviso" id="aviso" hidden></div>
+
+  <div class="barra">
+    <div class="mes-nav">
+      <button class="seta" id="mes-ant" type="button" aria-label="Mês anterior">‹</button>
+      <div class="mes-nome" id="mes-nome"></div>
+      <button class="seta" id="mes-prox" type="button" aria-label="Próximo mês">›</button>
+    </div>
+    <button id="btn-hoje" type="button">Hoje</button>
+    <div class="legenda">
+      <span><i class="dot k-cust"></i>Custódias</span>
+      <span><i class="dot k-cob"></i>Vencimentos de cobranças</span>
+      <span><i class="dot k-evt"></i>Compromissos</span>
+    </div>
+  </div>
+
+  <div class="corpo">
+    <div class="cal">
+      <div class="semana"><div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div></div>
+      <div class="grade" id="grade"></div>
+    </div>
+    <aside class="painel" id="painel">
+      <div class="painel-head">
+        <div><span class="label" id="dia-semana"></span><h2 id="dia-titulo"></h2></div>
+        <button class="small primary" id="btn-novo" type="button">+ Adicionar</button>
+      </div>
+      <div class="itens" id="itens"></div>
+    </aside>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form class="sheet" id="form" novalidate>
+    <h2 id="form-titulo">Novo compromisso</h2>
+    <div class="field"><label for="f-titulo">O que é</label><input id="f-titulo" autocomplete="off" placeholder="Ex.: Reunião com cliente"></div>
+    <div class="grid2">
+      <div class="field"><label for="f-dia">Dia</label><input id="f-dia" type="date"></div>
+      <div class="field"><label for="f-hora">Hora (se tiver)</label><input id="f-hora" type="time"></div>
+    </div>
+    <div class="field"><label for="f-obs">Observação</label><textarea id="f-obs" placeholder="Local, quem vai, o que levar…"></textarea></div>
+    <div class="erro" id="form-erro" hidden></div>
+    <div class="sheet-acoes"><button type="button" id="btn-cancelar">Cancelar</button><button class="primary" type="submit">Salvar</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { espelharCobrancas } from "../espelho-cobrancas.js";
+
+const fbApp = initializeApp({
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+});
+const auth = getAuth(fbApp);
+const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+const colComp = collection(fs, "compromissos");
+
+// People in charge (same as Custódias): can edit and delete every appointment. Everyone else only their own.
+const RESPONSAVEIS = ["gabrielvzavatto10@gmail.com", "rafael.grubert.souza@gmail.com", "lucastiktokad@gmail.com"];
+
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const hojeIso = () => iso(new Date());
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const dinheiro = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+let toastT = null;
+function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3500); }
+
+let usuario = null;
+const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const primeiroNome = (u) => ((u && (u.displayName || u.email)) || "").split(" ")[0];
+const souResponsavel = () => !!usuario && RESPONSAVEIS.some((r) => mesmoEmail(usuario.email, r));
+const podeAlterar = (e) => !!usuario && (souResponsavel() || mesmoEmail(e.criadoPor, usuario.email));
+
+let custodias = [], cobrancas = [], compromissos = [];
+let mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1); let selecionado = hojeIso();
+
+// Everything shown on the calendar, in one shape.
+function itensDoDia(dia) {
+  const out = [];
+  custodias.filter((c) => c.audienciaMarcada && c.dataAudiencia === dia).forEach((c) => out.push({ tipo: "cust", hora: c.horaAudiencia || "", titulo: c.autuado, c }));
+  cobrancas.filter((p) => p.venc === dia).forEach((p) => out.push({ tipo: "cob", hora: "", titulo: p.cliente, p }));
+  compromissos.filter((e) => e.dia === dia).forEach((e) => out.push({ tipo: "evt", hora: e.hora || "", titulo: e.titulo, e }));
+  return out.sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99"));
+}
+
+// ---------- calendar ----------
+function renderMes() {
+  $("mes-nome").textContent = MESES[mes.getMonth()] + " de " + mes.getFullYear();
+  const g = $("grade"); g.replaceChildren();
+  const inicio = new Date(mes); inicio.setDate(1 - mes.getDay());
+  const semanas = Math.ceil((mes.getDay() + new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate()) / 7);
+  for (let i = 0; i < semanas * 7; i++) {
+    const d = new Date(inicio); d.setDate(inicio.getDate() + i);
+    const dia = iso(d), itens = itensDoDia(dia);
+    const b = el("button", "dia"); b.type = "button";
+    if (d.getMonth() !== mes.getMonth()) b.classList.add("fora");
+    if (dia === hojeIso()) b.classList.add("hoje");
+    if (dia === selecionado) b.classList.add("sel");
+    b.setAttribute("aria-label", d.getDate() + " de " + MESES[d.getMonth()] + (itens.length ? ", " + itens.length + (itens.length === 1 ? " item" : " itens") : ""));
+    b.appendChild(el("span", "n", String(d.getDate())));
+    itens.slice(0, 3).forEach((it) => {
+      const c = el("span", "chip k-" + it.tipo);
+      if (it.hora) c.appendChild(el("b", null, it.hora));
+      else c.appendChild(el("i", "dot k-" + it.tipo));
+      c.appendChild(el("span", null, it.tipo === "cob" ? "Venc. " + it.titulo : it.titulo));
+      b.appendChild(c);
+    });
+    if (itens.length > 3) b.appendChild(el("span", "mais", "+" + (itens.length - 3) + " mais"));
+    const pts = el("span", "pontos"); [...new Set(itens.map((x) => x.tipo))].forEach((t) => pts.appendChild(el("i", "dot k-" + t))); b.appendChild(pts);
+    b.addEventListener("click", () => { selecionado = dia; if (d.getMonth() !== mes.getMonth()) mes = new Date(d.getFullYear(), d.getMonth(), 1); render(); });
+    g.appendChild(b);
+  }
+}
+
+// ---------- the chosen day ----------
+const CADEADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+function trava(txt) { const tr = el("span", "trava"); tr.innerHTML = CADEADO; tr.append(" " + txt); return tr; }
+function kv(pares) { const d = el("dl", "kv"); pares.forEach(([k, v]) => { if (!v) return; d.append(el("dt", null, k), el("dd", null, v)); }); return d; }
+
+// Payment line, same rules and wording as the Custódias cards.
+function parc(c) {
+  const total = Number(c.valor) || 0, vezes = Number(c.parcelasTotal) || 0, pago = Number(c.valorPago) || 0;
+  const valorParcela = vezes ? total / vezes : 0;
+  const pagas = valorParcela ? Math.min(vezes, Math.floor((pago + 0.005) / valorParcela)) : 0;
+  return { total, vezes, pagas, falta: Math.max(0, total - pago), quitado: total > 0 && pago >= total - 0.005 };
+}
+const comAlvara = (c) => c.resultado === "alvara";
+const antecipado = (c) => c.pagamentoAntecipado === "avista" || c.pagamentoAntecipado === "parcelado";
+const parcelado = (c) => antecipado(c) ? c.pagamentoAntecipado === "parcelado" : comAlvara(c) && c.pagamento === "parcelado";
+const pagou = (c) => antecipado(c) ? (c.pagamentoAntecipado === "avista" || parc(c).quitado) : comAlvara(c) && (c.pagamento === "pago" || (parcelado(c) && parc(c).quitado));
+function pagamentoCust(c) {
+  if (!(comAlvara(c) || antecipado(c))) return null;
+  if (c.pagamentoAntecipado === "avista") return ["ok", "Pagamento antecipado"];
+  if (parcelado(c)) {
+    const p = parc(c), nome = antecipado(c) ? "Antecipado · parcelado" : "Parcelado";
+    if (p.quitado) return ["ok", nome + " · quitado"];
+    return ["warn", nome + (p.vezes ? " " + p.pagas + "/" + p.vezes : "") + (p.total ? " · falta " + dinheiro(p.falta) : "")];
+  }
+  return pagou(c) ? ["ok", "Pago"] : ["warn", "Pagamento pendente"];
+}
+function abrirCustodia(id) {
+  try { localStorage.setItem("custodias-abrir", id); } catch (e) {}
+  if (window.top !== window) { try { window.parent.location.hash = "custodias"; return; } catch (e) {} }
+  location.href = "../custodias/";
+}
+function cartao(it) {
+  const card = el("div", "item k-" + it.tipo);
+  const top = el("div", "item-top"); const t = el("div"); t.style.minWidth = "0";
+  if (it.tipo === "cust") {
+    const c = it.c;
+    t.append(el("span", "tipo", "Audiência de custódia"), el("h3", null, c.autuado));
+    top.append(t, el("span", "hora", c.horaAudiencia || "Sem hora"));
+    const contr = c.contratanteNome ? c.contratanteNome + (c.parentesco ? " (" + c.parentesco + ")" : "") : "";
+    card.append(top, kv([["Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Crime", c.crime], ["Processo", c.numeroProcesso], ["Estado", c.estadoNome], ["Fórum", c.forum], ["Contratante", contr], ["Telefone", c.telefone], ["Fechou", c.fechadoPor]]));
+    const pg = pagamentoCust(c); if (pg) { const w = el("div"); w.appendChild(el("span", "pill " + pg[0], pg[1])); card.appendChild(w); }
+    if (c.recado) card.appendChild(el("div", "nota", c.recado));
+    const f = el("div", "item-foot"); f.appendChild(el("span", null, "Vem das Custódias"));
+    const a = el("div", "acoes"); const bo = el("button", "small", "Abrir custódia"); bo.type = "button"; bo.addEventListener("click", () => abrirCustodia(c.id));
+    a.appendChild(bo); f.appendChild(a); card.appendChild(f);
+  } else if (it.tipo === "cob") {
+    const p = it.p;
+    t.append(el("span", "tipo", "Vencimento de cobrança"), el("h3", null, p.cliente));
+    const st = p.paga ? ["ok", "Paga"] : p.venc < hojeIso() ? ["bad", "Atrasada"] : p.venc === hojeIso() ? ["warn", "Vence hoje"] : ["warn", "A vencer"];
+    top.append(t, el("span", "pill " + st[0], st[1]));
+    card.append(top, kv([["Item", p.parcela], ["Valor", dinheiro(p.valor)], ["Contratante", p.contratante], ["Processo", p.processo]]));
+    const meu = usuario && p.uid === usuario.uid;
+    const f = el("div", "item-foot"); f.appendChild(trava(meu ? "Sua cobrança. Para alterar, use a aba Cobranças." : "Cobrança de " + p.dono + ". Só " + p.dono + " pode alterar."));
+    card.appendChild(f);
+  } else {
+    const e = it.e;
+    t.append(el("span", "tipo", "Compromisso"), el("h3", null, e.titulo));
+    top.append(t, el("span", "hora", e.hora || "Dia todo"));
+    card.appendChild(top);
+    if (e.obs) card.appendChild(el("div", "nota", e.obs));
+    const f = el("div", "item-foot"); f.appendChild(el("span", null, "Adicionado por " + (e.criadoPorNome || e.criadoPor || "—")));
+    card.appendChild(f);
+    if (podeAlterar(e)) {
+      const a = el("div", "acoes");
+      const be = el("button", "small", "Editar"); be.type = "button"; be.addEventListener("click", () => abrirForm(e));
+      const bx = el("button", "small danger", "Excluir"); bx.type = "button"; bx.addEventListener("click", () => excluir(e));
+      a.append(be, bx); f.appendChild(a);
+    } else {
+      const av = el("div", "item-foot"); av.appendChild(trava("Só quem adicionou (" + (e.criadoPorNome || e.criadoPor) + ") e os responsáveis podem editar ou excluir."));
+      card.appendChild(av);
+    }
+  }
+  return card;
+}
+function renderDia() {
+  const d = new Date(selecionado + "T12:00:00");
+  $("dia-semana").textContent = selecionado === hojeIso() ? "Hoje · " + SEMANA[d.getDay()] : SEMANA[d.getDay()];
+  $("dia-titulo").textContent = d.getDate() + " de " + MESES[d.getMonth()];
+  const box = $("itens"); box.replaceChildren();
+  const itens = itensDoDia(selecionado);
+  if (!itens.length) box.appendChild(el("div", "vazio", "Nada marcado neste dia. Toque em \"+ Adicionar\" para colocar um compromisso."));
+  itens.forEach((it) => box.appendChild(cartao(it)));
+}
+function render() { renderMes(); renderDia(); }
+
+// ---------- new / edit / delete appointment ----------
+let editando = null;
+function abrirForm(e) {
+  editando = e || null;
+  $("form-titulo").textContent = e ? "Editar compromisso" : "Novo compromisso";
+  $("f-titulo").value = e ? e.titulo : ""; $("f-dia").value = e ? e.dia : selecionado; $("f-hora").value = e ? e.hora || "" : ""; $("f-obs").value = e ? e.obs || "" : "";
+  $("form-erro").hidden = true; $("dlg").showModal();
+}
+function erroGravar(e) {
+  return e && e.code === "permission-denied" ? "Sem permissão: só quem adicionou e os responsáveis podem alterar." : "Não consegui salvar. Verifique a internet e tente de novo.";
+}
+async function excluir(e) {
+  if (!confirm("Excluir o compromisso \"" + e.titulo + "\"?")) return;
+  try { await deleteDoc(doc(colComp, e.id)); toast("Compromisso excluído."); } catch (err) { toast(erroGravar(err)); }
+}
+$("btn-novo").addEventListener("click", () => abrirForm(null));
+$("btn-novo-topo").addEventListener("click", () => abrirForm(null));
+$("btn-cancelar").addEventListener("click", () => $("dlg").close());
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const titulo = $("f-titulo").value.trim(), dia = $("f-dia").value;
+  const erro = (m) => { $("form-erro").textContent = m; $("form-erro").hidden = false; };
+  if (!titulo) return erro("Escreva o que é o compromisso.");
+  if (!dia) return erro("Escolha o dia.");
+  if (!usuario) return erro("Entre no site do escritório para salvar.");
+  const body = { titulo, dia, hora: $("f-hora").value, obs: $("f-obs").value.trim() };
+  const agora = new Date().toISOString();
+  try {
+    if (editando) await updateDoc(doc(colComp, editando.id), Object.assign(body, { atualizadoEm: agora, atualizadoPor: usuario.email || "" }));
+    else await setDoc(doc(colComp), Object.assign(body, { criadoPor: usuario.email || "", criadoPorNome: primeiroNome(usuario), criadoEm: agora }));
+  } catch (e) { return erro(erroGravar(e)); }
+  selecionado = dia; mes = new Date(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, 1);
+  $("dlg").close(); toast(editando ? "Compromisso alterado." : "Compromisso adicionado."); render();
+});
+
+$("mes-ant").addEventListener("click", () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); render(); });
+$("mes-prox").addEventListener("click", () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); render(); });
+$("btn-hoje").addEventListener("click", () => { const h = new Date(); mes = new Date(h.getFullYear(), h.getMonth(), 1); selecionado = hojeIso(); render(); });
+
+// ---------- data ----------
+let unsubs = [];
+function aviso(txt) { $("aviso").textContent = txt || ""; $("aviso").hidden = !txt; }
+function falhou(e) {
+  aviso(e && e.code === "permission-denied"
+    ? "Seu e-mail (" + (usuario && usuario.email) + ") ainda não tem acesso à agenda. Peça ao Gabriel para liberar."
+    : "A conexão com os dados caiu. Recarregue a página.");
+}
+function iniciar() {
+  aviso("Carregando a agenda…");
+  const timer = setTimeout(() => aviso("Os dados estão demorando para chegar. Verifique a internet."), 10000);
+  const pronto = (s) => { if (!s.metadata.fromCache) { clearTimeout(timer); if ($("aviso").textContent.startsWith("Carregando") || $("aviso").textContent.startsWith("Os dados")) aviso(""); } };
+  unsubs.push(onSnapshot(collection(fs, "custodias"), { includeMetadataChanges: true }, (s) => {
+    custodias = s.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((c) => c.autuado);
+    pronto(s); render();
+  }, falhou));
+  unsubs.push(onSnapshot(colComp, { includeMetadataChanges: true }, (s) => {
+    compromissos = s.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((e) => e.titulo && e.dia);
+    pronto(s); render();
+  }, falhou));
+  unsubs.push(onSnapshot(collection(fs, "agenda-cobrancas"), (s) => {
+    cobrancas = s.docs.flatMap((d) => { const x = d.data(); return (x.itens || []).map((p) => Object.assign({ uid: d.id, dono: x.dono || "outra pessoa" }, p)); });
+    render();
+  }, () => {}));
+  // keep my own due dates up to date for the others
+  unsubs.push(onSnapshot(collection(fs, "users", usuario.uid, "contratos"), { includeMetadataChanges: true }, (s) => {
+    if (!s.metadata.fromCache) espelharCobrancas(fs, usuario, s.docs.map((d) => d.data()));
+  }, () => {}));
+}
+onAuthStateChanged(auth, (user) => {
+  usuario = user;
+  unsubs.forEach((u) => u()); unsubs = [];
+  custodias = []; cobrancas = []; compromissos = [];
+  if (user) iniciar(); else aviso("Entre no site do escritório para ver a agenda.");
+  render();
+});
+
+// a new day at midnight
+let diaAtual = hojeIso();
+setInterval(() => { if (hojeIso() !== diaAtual) { diaAtual = hojeIso(); render(); } }, 60000);
+render();
+</script>
+</body>
+</html>

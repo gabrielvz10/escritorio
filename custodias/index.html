@@ -1245,6 +1245,9 @@ function iniciar() {
     custodias = s.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((c) => c.autuado);
     if (!s.metadata.fromCache) { clearTimeout(timer); status.hidden = true; conferirContagens(); }
     render();
+    // "Abrir custódia" in the Agenda leaves the id here
+    let pedido = null; try { pedido = localStorage.getItem("custodias-abrir"); } catch (e) {}
+    if (pedido && custodias.some((c) => c.id === pedido)) { try { localStorage.removeItem("custodias-abrir"); } catch (e) {} abrirDetalhe(pedido); }
   }, (e) => {
     clearTimeout(timer); status.hidden = false;
     status.textContent = e && e.code === "permission-denied"

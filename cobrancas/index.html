@@ -797,6 +797,8 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
         .filter((c) => c.cliente && c.parcelas >= 1 && c.primeiroVencimento);
       if (!snap.metadata.fromCache) { clearTimeout(timer); status.hidden = true; }
       render();
+      // the office Agenda shows everyone's due dates (read-only)
+      if (!snap.metadata.fromCache && window.aoMudarContratos) window.aoMudarContratos(contratos);
     }, (e) => {
       clearTimeout(timer);
       status.hidden = false;
@@ -856,6 +858,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { espelharCobrancas } from "../espelho-cobrancas.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
@@ -869,6 +872,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+window.aoMudarContratos = (lista) => espelharCobrancas(fs, auth.currentUser, lista);
 
 // Same small API the dashboard code already uses.
 // Each person's contracts live under users/<their id>/contratos, so nobody sees anyone else's.
