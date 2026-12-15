@@ -352,7 +352,9 @@ function render() {
     if (x == null) return el("span", "s", "Sem valores no mesmo período de " + nomeAnt + " para comparar");
     return el("span", "delta " + (x >= 0 ? "up" : "down"), (x >= 0 ? "▲ " : "▼ ") + Math.abs(Math.round(x * 100)) + "% " + textoComparacao);
   };
-  const media = m.diasComGanho ? el("span", "s", "Média de " + brl(m.total / m.diasComGanho) + " por dia com ganho") : null;
+  // Average per calendar day: days so far in the current month, every day of the month for past months.
+  const diasNoMes = emAndamento ? Number(hoje().slice(8)) : new Date(Number(mesAtual.slice(0, 4)), Number(mesAtual.slice(5)), 0).getDate();
+  const media = m.total > 0 ? el("span", "s", "Média de " + brl(m.total / diasNoMes) + " por dia (" + diasNoMes + (diasNoMes === 1 ? " dia" : " dias") + (emAndamento ? " até hoje" : " no mês") + ")") : null;
   const big = tile("Total recebido no mês", m.total, null, true);
   big.appendChild(delta(m.total, baseComparacao)); if (media) big.appendChild(media);
   const pct = (v) => (m.total ? Math.round((v / m.total) * 100) + "% do total" : "—");
