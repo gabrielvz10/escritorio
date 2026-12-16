@@ -107,6 +107,7 @@ button:disabled { opacity: .55; cursor: default; }
 .dia-row:hover { background: var(--bg); }
 .dia-row .d { font-family: var(--f-display); font-weight: 600; }
 .dia-row .info { font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 520px) { .dia-row .info .sep { display: none; } .dia-row .info .parte { display: block; } }
 .dia-row .val { font-family: var(--f-num); font-weight: 500; }
 .vazio { color: var(--muted); padding: 16px 4px; text-align: center; }
 .status { font-size: .9rem; color: var(--muted); }
@@ -456,6 +457,12 @@ function tabelaMeses(meses) {
   ["Total geral", brl(tot.total), brl(tot.proprio), brl(tot.comissoes), tot.audiencias, tot.soltos, tot.presos, tot.inadimplentes].forEach((x) => { const td = el("td", null, String(x)); td.style.fontWeight = "700"; tr.appendChild(td); });
   tb.appendChild(tr); t.appendChild(tb); box.appendChild(t);
 }
+// one line on computers; on phones each "R$ x de y" gets its own line
+function infoDia(partes) {
+  const sp = el("span", "info"); if (!partes.length) { sp.textContent = "Sem movimento"; return sp; }
+  partes.forEach((t, i) => { if (i) sp.appendChild(el("span", "sep", " · ")); sp.appendChild(el("span", "parte", t)); });
+  return sp;
+}
 function listaDias() {
   const box = $("dias"); box.replaceChildren();
   $("dias-mes").textContent = nomeMes(mesAtual);
@@ -465,13 +472,10 @@ function listaDias() {
   doMes.forEach((d) => {
     const r = C.resumoDia(d), [yy, mm, dd] = d.dia.split("-").map(Number);
     const b = el("button", "dia-row"); b.type = "button";
-    const info = [];
-    if (r.audiencias) info.push(r.audiencias + (r.audiencias === 1 ? " audiência" : " audiências") + " · " + r.soltos + (r.soltos === 1 ? " saiu" : " saíram"));
-    if (r.processos || r.hcs) info.push([r.processos ? r.processos + " processo(s)" : "", r.hcs ? r.hcs + " HC" : ""].filter(Boolean).join(" · "));
-    if (r.planilha && r.procHc) info.push(r.procHc + " processo/HC");
-    if (r.inadimplentes) info.push(r.inadimplentes + " inadimplente(s)");
-    if (r.comissoes) info.push("comissões " + brl(r.comissoes));
-    b.append(el("span", "d", pad(dd) + " " + sem[new Date(yy, mm - 1, dd).getDay()]), el("span", "info", info.join(" · ") || "Sem movimento"), el("span", "val", brl(r.total)));
+    // where the day's money came from, e.g. "R$ 35,00 de comissões · R$ 180,00 de custódias"
+    const info = [[r.comissoes, "de comissões"], [r.porTipo.custodia, "de custódias"], [r.porTipo.processo, "de processos"], [r.porTipo.hc, "de habeas corpus"], [r.porTipo.outro, "de outros"], [r.porTipo.semTipo, "da planilha (sem tipo)"]]
+      .filter(([v]) => v > 0).map(([v, nome]) => brl(v) + " " + nome);
+    b.append(el("span", "d", pad(dd) + " " + sem[new Date(yy, mm - 1, dd).getDay()]), infoDia(info), el("span", "val", brl(r.total)));
     b.addEventListener("click", () => abrirDia(d));
     box.appendChild(b);
   });
