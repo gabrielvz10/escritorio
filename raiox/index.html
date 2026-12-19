@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Raio-X do crime</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Type an article or a crime name; the card shows the penalty and what fits (fiança, preventiva, ANPP...). Triage only. */
+:root {
+  --bg: #f3f4f7; --surface: #ffffff; --ink: #141b2d; --muted: #5d6576; --line: #dde1e8;
+  --accent: #14213d; --accent-soft: #e6eaf3; --ok: #1d7a4d; --ok-soft: #e2f3ea; --bad: #b3261e; --bad-soft: #fbe5e3; --warn: #9a6200; --warn-soft: #fdf1d8;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif; --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; } html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+[hidden] { display: none !important; }
+h1, h2 { font-family: var(--f-display); margin: 0; } h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; line-height: 1.3; }
+.sub { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 22px 16px 60px; display: flex; flex-direction: column; gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.lab { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.busca { position: relative; }
+.busca input { font: inherit; font-size: 1.1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 14px 44px; width: 100%; }
+.busca svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); }
+.ex { font-size: .82rem; color: var(--muted); }
+.ex button { font: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 99px; padding: 2px 10px; margin: 2px 2px 0 0; cursor: pointer; font-size: .8rem; }
+.res { display: flex; flex-direction: column; gap: 6px; }
+.res button { font: inherit; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 10px 12px; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+.res button.sel { border-color: var(--accent); background: var(--accent-soft); }
+.res .a { font-weight: 600; } .res .c { font-size: .86rem; color: var(--muted); grid-column: 1; } .res .p { grid-row: 1 / 3; grid-column: 2; align-self: center; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+.topo { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.pena { font-family: var(--f-display); font-size: 1.35rem; font-weight: 700; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: .78rem; font-weight: 600; border-radius: 99px; padding: 3px 10px; background: var(--accent-soft); color: var(--accent); }
+.tag.r { background: var(--bad-soft); color: var(--bad); } .tag.v { background: var(--ok-soft); color: var(--ok); }
+.op { display: flex; flex-wrap: wrap; gap: 8px; }
+.op label { display: flex; gap: 7px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 7px 11px; font-size: .88rem; cursor: pointer; background: var(--surface); }
+.op label.off { opacity: .45; cursor: default; }
+.grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 620px) { .grade { grid-template-columns: 1fr; } .topo { flex-direction: column; } .topo > div:last-child { text-align: left !important; } }
+.it { border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; }
+.it .ic { grid-row: 1 / 3; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .9rem; }
+.it.sim .ic { background: var(--ok-soft); color: var(--ok); } .it.nao .ic { background: var(--bad-soft); color: var(--bad); } .it.talvez .ic { background: var(--warn-soft); color: var(--warn); } .it.info .ic { background: var(--accent-soft); color: var(--accent); }
+.it .t { font-weight: 600; } .it .d { font-size: .84rem; color: var(--muted); }
+.aviso { font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.cond { font-size: .84rem; background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 8px 11px; }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<style>
+html[data-tema="escuro"] .tag { background: #23304d; color: #c8d3ee; }
+html[data-tema="escuro"] .tag.r { background: #3f2024; color: #ff8a80; } html[data-tema="escuro"] .tag.v { background: #15302a; color: #5ccf94; }
+html[data-tema="escuro"] .it.sim .ic { background: #15302a; color: #5ccf94; } html[data-tema="escuro"] .it.nao .ic { background: #3f2024; color: #ff8a80; }
+html[data-tema="escuro"] .it.talvez .ic, html[data-tema="escuro"] .cond { background: #3a3115; color: #e9b44c; } html[data-tema="escuro"] .it.info .ic { background: #23304d; color: #c8d3ee; }
+html[data-tema="escuro"] .res button.sel { background: #2f2a17; }
+</style>
+<script>
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Raio-X do crime</h1>
+    <div class="sub">Digite o artigo ou o nome do crime e veja na hora a pena e o que cabe: fiança, preventiva, ANPP e mais.</div>
+  </header>
+
+  <section class="card">
+    <div class="busca">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="text" autocomplete="off" placeholder="Ex.: 155 §4, 33 drogas, roubo, 14 arma" aria-label="Artigo ou crime">
+    </div>
+    <div class="ex">Exemplos: <button data-q="155 §4">155 §4</button><button data-q="33 drogas">33 drogas</button><button data-q="157">157</button><button data-q="14 arma">14 arma</button><button data-q="129 §13">129 §13</button></div>
+    <div class="res" id="res"></div>
+  </section>
+
+  <section class="card" id="ficha" hidden>
+    <div class="topo">
+      <div style="min-width:0;flex:1"><div class="lab" id="f-lei"></div><h2 id="f-crime"></h2></div>
+      <div style="text-align:right"><div class="lab">Pena</div><div class="pena" id="f-pena"></div><div class="ex" id="f-tipo"></div></div>
+    </div>
+    <div class="tags" id="f-tags"></div>
+    <div class="cond" id="f-cond" hidden></div>
+    <div class="op" id="f-op">
+      <label id="lb-tent"><input type="checkbox" id="o-tent"> Tentativa</label>
+      <label><input type="checkbox" id="o-vd"> Violência doméstica contra a mulher</label>
+      <label><input type="checkbox" id="o-reinc"> Reincidente em crime doloso</label>
+    </div>
+    <div class="grade" id="f-grade"></div>
+    <div class="aviso">É uma triagem rápida, para a audiência. Causas de aumento e de diminuição, concurso de crimes e antecedentes mudam o resultado: confira na lei. Dados de penas: AtlasPen (CC BY 4.0).</div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let BASE = [], atual = null;
+
+const semAcento = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const LEIS = { drogas: "11.343", droga: "11.343", trafico: "11.343", arma: "10.826", armas: "10.826", desarmamento: "10.826", transito: "ctb", ctb: "ctb", maria: "11.340", penha: "11.340", eca: "eca", ambiental: "9.605", racismo: "7.716", tortura: "9.455" };
+
+// Splits "Art. 155, §4º, I" into number / paragraph / item for matching.
+function partes(artigo) {
+  const a = semAcento(artigo);
+  const num = (a.match(/art\.?\s*(\d+[-a-z]*)/) || [])[1] || "";
+  const par = a.includes("unico") ? "unico" : ((a.match(/§\s*(\d+[-a-z]*)/) || [])[1] || "");
+  return { num, par };
+}
+function buscar(q) {
+  const s = semAcento(q).replace(/º|°/g, "").trim();
+  if (!s) return [];
+  const num = (s.match(/(?:^|[^§\d])(\d+(?:-[a-z])?)/) || [])[1];
+  const par = (s.match(/§\s*(\d+(?:-[a-z])?)|par(?:agrafo)?\s*(\d+)/) || []).slice(1).find(Boolean);
+  const leiTxt = Object.keys(LEIS).find((k) => s.split(/\s+/).includes(k));
+  const leiNum = (s.match(/lei\s*([\d.]+)/) || [])[1];
+  const palavras = s.replace(/§\s*\d+(-[a-z])?/g, " ").split(/[^a-z]+/).filter((w) => w.length > 2 && w !== "art" && w !== "lei" && !LEIS[w]);
+  const out = [];
+  for (const c of BASE) {
+    if (c.vigencia_ate) continue;
+    const p = partes(c.artigo), lei = semAcento(c.lei), nome = semAcento(c.crime);
+    let pts = 0;
+    if (num) { if (p.num !== num) continue; pts += 50; if (!par && /caput/.test(semAcento(c.artigo))) pts += 8; }
+    if (par) { if (p.par !== par) continue; pts += 20; if (!/,\s*[ivx]+\b/i.test(c.artigo.split("§")[1] || "")) pts += 5; }
+    if (leiTxt) { if (!lei.includes(LEIS[leiTxt])) continue; pts += 30; }
+    if (leiNum) { if (!lei.replace(/\./g, "").includes(leiNum.replace(/\./g, ""))) continue; pts += 30; }
+    if (!num && palavras.length) { const ok = palavras.filter((w) => nome.includes(w)).length; if (!ok) continue; pts += ok * 10 + (nome.startsWith(palavras[0]) ? 5 : 0) + (/caput/.test(semAcento(c.artigo)) ? 6 : 0) + (lei === "cp" ? 3 : 0); }
+    if (num && !leiTxt && !leiNum && lei === "cp") pts += 6;
+    out.push([pts, c]);
+  }
+  return out.sort((a, b) => b[0] - a[0] || a[1].artigo.localeCompare(b[1].artigo, "pt", { numeric: true })).slice(0, 4).map((x) => x[1]);
+}
+
+function tempo(m) {
+  if (m === 0) return "0";
+  if (m < 1) return Math.round(m * 30) + " dias";
+  const a = Math.floor(m / 12), r = Math.round((m - a * 12) * 10) / 10;
+  const ta = a ? a + (a === 1 ? " ano" : " anos") : "", tm = r ? String(r).replace(".", ",") + (r === 1 ? " mês" : " meses") : "";
+  return [ta, tm].filter(Boolean).join(" e ");
+}
+const curto = (m) => (m >= 12 && m % 12 === 0 ? m / 12 + (m === 12 ? " ano" : " anos") : tempo(m));
+function prescricao(max) {
+  const a = max / 12;
+  if (a > 12) return 20; if (a > 8) return 16; if (a > 4) return 12; if (a > 2) return 8; if (a >= 1) return 4; return 3;
+}
+
+function listar() {
+  const r = buscar($("q").value);
+  $("res").innerHTML = "";
+  if (!r.length && $("q").value.trim()) { $("res").innerHTML = '<div class="ex">Nada encontrado. Tente só o número do artigo ou uma palavra do nome do crime.</div>'; }
+  r.forEach((c, i) => {
+    const b = document.createElement("button"); b.type = "button";
+    b.innerHTML = '<span class="a"></span><span class="c"></span><span class="p"></span>';
+    b.querySelector(".a").textContent = c.artigo + (c.lei === "CP" ? " do CP" : " · " + c.lei);
+    b.querySelector(".c").textContent = c.crime;
+    b.querySelector(".p").textContent = c.pena_max ? curto(c.pena_min) + " a " + curto(c.pena_max) : "sem prisão";
+    b.addEventListener("click", () => abrir(c, b));
+    $("res").appendChild(b);
+    if (i === 0) abrir(c, b);
+  });
+  if (!r.length) $("ficha").hidden = true;
+}
+
+function abrir(c, botao) {
+  atual = c;
+  document.querySelectorAll(".res button").forEach((x) => x.classList.toggle("sel", x === botao));
+  $("o-tent").checked = false;
+  const podeTent = c.tentativa !== "Não";
+  $("o-tent").disabled = !podeTent; $("lb-tent").classList.toggle("off", !podeTent);
+  calcular();
+}
+
+function item(estado, titulo, detalhe) {
+  const ic = { sim: "✓", nao: "✕", talvez: "!", info: "i" }[estado];
+  return '<div class="it ' + estado + '"><span class="ic">' + ic + '</span><span class="t">' + titulo + '</span><span class="d">' + detalhe + "</span></div>";
+}
+
+function calcular() {
+  const c = atual; if (!c) return;
+  const tent = $("o-tent").checked, vd = $("o-vd").checked, reinc = $("o-reinc").checked;
+  // Attempt: the most favourable minimum uses the largest cut (2/3); the maximum uses the smallest cut (1/3).
+  const min = tent ? c.pena_min / 3 : c.pena_min, max = tent ? c.pena_max * 2 / 3 : c.pena_max;
+  const lei = semAcento(c.lei), p = partes(c.artigo);
+  const culposo = /culpos/i.test(c.elemento || "");
+  const violento = c.violencia === "Sim" || c.grave_ameaca === "Sim";
+  // Since Lei 13.964/2019 only the "uso proibido" weapon crime is hediondo; the base still marks all of art. 16 as hediondo.
+  const hed = c.hediondo === "Sim" && !(lei.includes("10.826") && p.num === "16" && !/proibid/i.test(c.crime));
+  const trafico = lei.includes("11.343") && ["33", "34", "35", "36", "37"].includes(p.num) && !(p.num === "33" && ["2", "3", "4"].includes(p.par));
+  const inafianc = hed || trafico || lei.includes("7.716") || lei.includes("9.455") || lei.includes("13.260");
+  const semPrisao = !c.pena_max;
+
+  $("f-lei").textContent = c.artigo + (c.lei === "CP" ? " · Código Penal" : " · " + c.lei);
+  $("f-crime").textContent = c.crime;
+  $("f-pena").textContent = semPrisao ? "Sem prisão" : tempo(min) + " a " + tempo(max);
+  $("f-tipo").textContent = (c.tipo_pena || "") + (tent ? " · com tentativa" : "");
+  const tags = [];
+  tags.push(["", c.acao]);
+  if (hed) tags.push(["r", "Hediondo"]);
+  if (violento) tags.push(["r", c.grave_ameaca === "Sim" && c.violencia !== "Sim" ? "Grave ameaça" : "Violência ou grave ameaça"]);
+  else tags.push(["v", "Sem violência ou grave ameaça"]);
+  if (culposo) tags.push(["", "Culposo"]);
+  $("f-tags").innerHTML = tags.map(([k, t]) => '<span class="tag ' + k + '">' + t + "</span>").join("");
+  $("f-cond").hidden = !c.hediondo_condicao; $("f-cond").textContent = c.hediondo_condicao || "";
+
+  const g = [];
+  if (semPrisao) {
+    g.push(item("info", "Não tem pena de prisão", "Medidas como advertência, prestação de serviços ou comparecimento a curso."));
+  } else {
+    // Fiança (arts. 322, 323 e 325 CPP)
+    if (inafianc) g.push(item("nao", "Inafiançável", "Art. 323 do CPP" + (trafico ? " e art. 44 da Lei de Drogas" : "") + ". Ainda cabe liberdade provisória sem fiança."));
+    else if (max <= 48) g.push(item("sim", "Delegado pode arbitrar fiança", "Pena máxima até 4 anos (art. 322 CPP). Valor: 1 a 100 salários mínimos (art. 325, I)."));
+    else g.push(item("talvez", "Fiança só pelo juiz", "Pena máxima acima de 4 anos (art. 322, parágrafo único). Valor: 10 a 200 salários mínimos (art. 325, II)."));
+    // Preventiva (art. 313 CPP)
+    if (culposo) g.push(item("nao", "Preventiva não cabe", "Crime culposo (art. 313, I, exige crime doloso)."));
+    else if (max > 48) g.push(item("talvez", "Preventiva pode caber", "Doloso com pena máxima acima de 4 anos (art. 313, I). Ainda precisa dos requisitos do art. 312."));
+    else if (reinc) g.push(item("talvez", "Preventiva pode caber", "Reincidente em crime doloso (art. 313, II)."));
+    else if (vd) g.push(item("talvez", "Preventiva só para garantir medida protetiva", "Violência doméstica (art. 313, III)."));
+    else g.push(item("sim", "Preventiva em regra não cabe", "Pena máxima até 4 anos e réu não reincidente (art. 313)."));
+    // ANPP (art. 28-A CPP)
+    if (violento) g.push(item("nao", "ANPP não cabe", "Crime com violência ou grave ameaça (art. 28-A)."));
+    else if (vd) g.push(item("nao", "ANPP não cabe", "Violência doméstica ou familiar (art. 28-A, §2º, IV)."));
+    else if (reinc) g.push(item("nao", "ANPP não cabe", "Reincidente (art. 28-A, §2º, II)."));
+    else if (min < 48) g.push(item("sim", "ANPP pode caber", "Pena mínima abaixo de 4 anos, sem violência (art. 28-A). Exige confissão."));
+    else g.push(item("nao", "ANPP não cabe", "Pena mínima de 4 anos ou mais (art. 28-A)."));
+    // Transação e sursis processual (Lei 9.099)
+    if (vd) g.push(item("nao", "Transação e suspensão do processo não cabem", "Maria da Penha (art. 41 da Lei 11.340 e Súmula 536 do STJ)."));
+    else {
+      g.push(max <= 24 ? item(reinc ? "talvez" : "sim", "Transação penal pode caber", "Pena máxima até 2 anos: Juizado Especial (arts. 61 e 76 da Lei 9.099)." + (reinc ? " Condenação anterior a prisão impede." : ""))
+                       : item("nao", "Transação penal não cabe", "Pena máxima acima de 2 anos (art. 61 da Lei 9.099)."));
+      g.push(min <= 12 ? item(reinc ? "talvez" : "sim", "Suspensão do processo pode caber", "Pena mínima até 1 ano (art. 89 da Lei 9.099)." + (reinc ? " Não cabe se já condenado por outro crime." : ""))
+                       : item("nao", "Suspensão do processo não cabe", "Pena mínima acima de 1 ano (art. 89 da Lei 9.099)."));
+    }
+    // Substituição por restritivas (art. 44 CP)
+    if (vd && violento) g.push(item("nao", "Troca por pena alternativa não cabe", "Violência contra a mulher no âmbito doméstico (Súmula 588 do STJ)."));
+    else if (violento && !culposo) g.push(item("nao", "Troca por pena alternativa não cabe", "Crime com violência ou grave ameaça (art. 44, I)."));
+    else if (min <= 48 || culposo) g.push(item(reinc ? "talvez" : "sim", "Troca por pena alternativa pode caber", (culposo ? "Crime culposo" : "Se a pena final ficar até 4 anos") + " (art. 44)." + (reinc ? " Reincidente: só se socialmente recomendável." : "")));
+    else g.push(item("nao", "Troca por pena alternativa improvável", "A pena mínima já passa de 4 anos (art. 44, I)."));
+    // Regime inicial (art. 33 CP) e prescrição (art. 109)
+    const reg = min > 96 ? "Fechado" : min > 48 ? "Semiaberto" : "Aberto";
+    g.push(item("info", "Regime inicial na pena mínima: " + reg, reinc ? "Reincidente: o regime tende a ser mais grave (art. 33, §2º)." : "Para réu primário, pela pena mínima (art. 33, §2º)."));
+    g.push(item("info", "Prescrição em abstrato: " + prescricao(max) + " anos", "Pela pena máxima (art. 109). Cai pela metade se tinha menos de 21 anos na data do fato (art. 115)."));
+  }
+  $("f-grade").innerHTML = g.join("");
+  $("ficha").hidden = false;
+}
+
+let timer;
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(listar, 120); });
+document.querySelectorAll(".ex button[data-q]").forEach((b) => b.addEventListener("click", () => { $("q").value = b.dataset.q; listar(); }));
+["o-tent", "o-vd", "o-reinc"].forEach((id) => $(id).addEventListener("change", calcular));
+fetch("crimes.json").then((r) => r.json()).then((d) => { BASE = d; if ($("q").value) listar(); $("q").focus(); });
+window.__raiox = { buscar, calcular: () => atual };
+</script>
+</body>
+</html>
