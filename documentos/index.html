@@ -276,16 +276,20 @@ async function lerArquivo(id, nome, n) {
   }
   return pedacos.join("");
 }
-async function abrirArquivosModelo(id) {
-  if (cacheModelo[id]) return cacheModelo[id];
+// A model can carry a letterhead per state ("fundo1-ES.jpg", "modelo-MG.docx"); without one it uses the common file.
+async function abrirArquivosModelo(id, uf) {
+  const chave = id + "|" + uf;
+  if (cacheModelo[chave]) return cacheModelo[chave];
   const info = await getDoc(doc(fs, "modelos", id));
   if (!info.exists()) throw new Error("O modelo ainda não foi enviado.");
   const partes = info.data().partes;
-  const docx = await lerArquivo(id, "modelo.docx", partes["modelo.docx"]);
+  const doEstado = (nome) => { const i = nome.lastIndexOf("."), v = nome.slice(0, i) + "-" + uf + nome.slice(i); return partes[v] ? v : nome; };
+  const ler = (nome) => { const n = doEstado(nome); return lerArquivo(id, n, partes[n]); };
+  const docx = await ler("modelo.docx");
   const layout = JSON.parse(decodeURIComponent(escape(atob(await lerArquivo(id, "layout.json", partes["layout.json"])))));
   const fundos = [];
-  for (const f of ["fundo1.jpg", "fundo2.jpg"]) if (partes[f]) fundos.push("data:image/jpeg;base64," + await lerArquivo(id, f, partes[f]));
-  return (cacheModelo[id] = { docx, layout, fundos });
+  for (const f of ["fundo1.jpg", "fundo2.jpg"]) if (partes[f]) fundos.push("data:image/jpeg;base64," + await ler(f));
+  return (cacheModelo[chave] = { docx, layout, fundos });
 }
 async function verDisponiveis() {
   disponiveis = {};
@@ -322,7 +326,7 @@ async function enviarPacote(arquivo) {
       partes[nome] = n;
     }
     await setDoc(doc(fs, "modelos", id), { partes, atualizadoEm: new Date().toISOString(), por: usuario.email });
-    delete cacheModelo[id];
+    Object.keys(cacheModelo).forEach((k) => { if (k.startsWith(id + "|")) delete cacheModelo[k]; });
     feitos++;
   }
   st.textContent = feitos ? feitos + " modelos atualizados." : "Nenhum modelo reconhecido nesse arquivo.";
@@ -372,7 +376,7 @@ function abrirModelo(m) {
   $("sheet").hidden = false; document.body.style.overflow = "hidden";
   $("acoes-msg").className = "msg"; $("acoes-msg").textContent = "Preencha os campos. A prévia se atualiza sozinha.";
   atualizarPrevia();
-  abrirArquivosModelo(m.id).then((a) => { if (atual && atual.modelo === m) { atual.arquivos = a; atualizarPrevia(); } })
+  abrirArquivosModelo(m.id, estado.id).then((a) => { if (atual && atual.modelo === m) { atual.arquivos = a; atualizarPrevia(); } })
     .catch((e) => { if (atual && atual.modelo === m) { $("previa").replaceChildren(el("p", null, "Este modelo ainda não foi enviado ao sistema. Um responsável precisa usar \"Atualizar modelos\" no menu ⋯.")); } });
   setTimeout(() => { const f = $("form").querySelector("input, textarea"); if (f && window.innerWidth > 900) f.focus(); }, 50);
 }
