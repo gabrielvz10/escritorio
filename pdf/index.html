@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gerar PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* One column: add files (paste, drop, pick), arrange the list, generate one PDF. Everything runs in the browser. */
+:root {
+  --bg: #f3f4f7; --surface: #ffffff; --ink: #141b2d; --muted: #5d6576; --line: #dde1e8;
+  --accent: #14213d; --accent-soft: #e6eaf3; --ok: #1d7a4d; --bad: #b3261e;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+[hidden] { display: none !important; }
+h1, h2 { font-family: var(--f-display); margin: 0; }
+h1 { font-size: 1.5rem; font-weight: 700; }
+h2 { font-size: 1.05rem; }
+.sub { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+button { font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 10px 14px; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .55; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button.link { white-space: nowrap; border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font-size: 0.88rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 0.86rem; font-weight: 600; }
+.hint { font-size: 0.8rem; color: var(--muted); }
+
+.wrap { max-width: 760px; margin: 0 auto; padding: 22px 16px 60px; display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.lbl-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+
+.drop { border: 2px dashed var(--line); border-radius: 14px; padding: 26px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; transition: border-color .15s, background-color .15s; }
+.drop.sobre { border-color: var(--accent); background: var(--accent-soft); }
+.drop .ic { width: 40px; height: 40px; color: var(--muted); }
+.drop .tit { font-weight: 600; }
+.drop .botoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.so-cel { display: none; }
+@media (pointer: coarse) { .so-cel { display: inline-block; } .so-pc { display: none; } }
+
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.it { display: grid; grid-template-columns: 26px 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--bg); border-radius: 12px; padding: 8px 10px; }
+.it .num { font-weight: 700; font-family: var(--f-display); color: var(--muted); text-align: center; }
+.it .mini { width: 56px; height: 56px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; }
+.it .mini img { max-width: 100%; max-height: 100%; transition: transform .15s; }
+.it .mini svg { width: 26px; height: 26px; color: var(--bad); }
+.it .nome { font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it .info { font-size: 0.8rem; color: var(--muted); }
+.it .acoes { display: flex; gap: 4px; }
+.it .acoes button { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
+.it .acoes svg { width: 18px; height: 18px; }
+@media (max-width: 520px) {
+  .it { grid-template-columns: 48px minmax(0, 1fr); row-gap: 8px; }
+  .it .num { display: none; }
+  .it .mini { width: 48px; height: 48px; }
+  .it .acoes { grid-column: 1 / -1; justify-content: flex-end; }
+  .it .acoes button { width: 44px; height: 40px; }
+}
+
+.gerar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.gerar .primary { height: 44px; padding: 0 22px; }
+@media (max-width: 520px) { .gerar { grid-template-columns: 1fr; } }
+.pronto { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #e7f4ec; border-radius: 12px; padding: 12px 14px; }
+.pronto .ok { color: var(--ok); font-weight: 600; flex: 1; min-width: 180px; }
+.aviso { font-size: 0.82rem; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 50; max-width: calc(100vw - 32px); }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<style>
+:root[data-tema="escuro"] .pronto { background: rgba(91, 214, 140, 0.12); }
+:root[data-tema="escuro"] .pronto .ok { color: #5bd68c; }
+:root[data-tema="escuro"] .it .mini svg { color: #ff7676; }
+</style>
+<script>
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+  window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
+})();
+</script>
+<script src="pdf-lib.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Gerar PDF</h1>
+    <div class="sub">Transforme prints e fotos em PDF, ou junte vários PDFs em um só.</div>
+  </header>
+
+  <section class="card">
+    <div class="drop" id="drop">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg>
+      <div>
+        <div class="tit so-pc">Cole uma print aqui (Ctrl+V) ou arraste os arquivos</div>
+        <div class="tit so-cel">Escolha as imagens ou PDFs</div>
+        <div class="hint">Imagens (prints, fotos) e PDFs. Pode misturar.</div>
+      </div>
+      <div class="botoes">
+        <button type="button" id="btn-escolher">Escolher arquivos</button>
+        <button type="button" class="so-cel" id="btn-foto">Tirar foto</button>
+      </div>
+      <input type="file" id="in-arq" accept="image/*,application/pdf,.pdf" multiple hidden>
+      <input type="file" id="in-foto" accept="image/*" capture="environment" hidden>
+    </div>
+
+    <div id="area-lista" hidden style="display:flex;flex-direction:column;gap:10px">
+      <div class="lbl-row"><h2 id="tit-lista"></h2><button type="button" class="link" id="btn-limpar">Começar de novo</button></div>
+      <ol class="lista" id="lista"></ol>
+    </div>
+  </section>
+
+  <section class="card" id="area-gerar" hidden>
+    <div class="gerar">
+      <div class="field">
+        <label for="f-nome">Nome do arquivo</label>
+        <input id="f-nome" autocomplete="off" placeholder="documento">
+      </div>
+      <button class="primary" type="button" id="btn-gerar">Gerar PDF</button>
+    </div>
+    <div class="pronto" id="pronto" hidden>
+      <span class="ok" id="pronto-txt"></span>
+      <button type="button" id="btn-baixar">Baixar de novo</button>
+      <button type="button" id="btn-compartilhar" hidden>Compartilhar</button>
+    </div>
+    <div class="aviso">Os arquivos não saem do seu aparelho: o PDF é montado aqui mesmo, no navegador. Imagens entram em páginas A4.</div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const { PDFDocument, degrees } = window.PDFLib;
+const A4 = [595.28, 841.89], MARGEM = 24, LADO_MAX = 2400;
+let itens = [], seq = 0, ultimo = null;
+
+const ICONES = {
+  cima: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  baixo: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  girar: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  tirar: '<path d="M18 6 6 18M6 6l12 12"/>',
+};
+const svg = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+const ICONE_PDF = svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 16v-3h1a1 1 0 0 1 0 2h-1M12.5 13v3h.7a1.5 1.5 0 0 0 0-3zM17 13h-1.5v3M15.5 14.5h1.2"/>');
+
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3200);
+}
+const ehPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+const ehImg = (f) => (f.type || "").startsWith("image/");
+
+function carregarImagem(url) {
+  return new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = url; });
+}
+
+async function adicionar(arquivos) {
+  const lista = Array.from(arquivos || []);
+  let ruins = 0;
+  for (const f of lista) {
+    try {
+      if (ehPdf(f)) {
+        const bytes = await f.arrayBuffer();
+        const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        itens.push({ id: ++seq, tipo: "pdf", nome: f.name || "arquivo.pdf", bytes, paginas: doc.getPageCount(), rot: 0 });
+      } else if (ehImg(f)) {
+        const url = URL.createObjectURL(f);
+        const img = await carregarImagem(url);
+        const nome = f.name && f.name !== "image.png" ? f.name : "Print colada";
+        itens.push({ id: ++seq, tipo: "img", nome, url, img, png: f.type === "image/png", rot: 0 });
+      } else ruins++;
+    } catch (e) { ruins++; }
+  }
+  if (ruins) toast(ruins === 1 ? "Um arquivo não pôde ser aberto. Use imagens ou PDFs." : ruins + " arquivos não puderam ser abertos. Use imagens ou PDFs.");
+  desenhar();
+}
+
+function desenhar() {
+  const tem = itens.length > 0;
+  $("area-lista").hidden = !tem; $("area-gerar").hidden = !tem;
+  $("pronto").hidden = true; ultimo = null;
+  const total = itens.reduce((s, it) => s + (it.tipo === "pdf" ? it.paginas : 1), 0);
+  $("tit-lista").textContent = total === 1 ? "1 página" : total + " páginas, nesta ordem";
+  $("lista").innerHTML = "";
+  itens.forEach((it, i) => {
+    const li = document.createElement("li"); li.className = "it";
+    const mini = it.tipo === "img"
+      ? '<img alt="" src="' + it.url + '" style="transform:rotate(' + it.rot + 'deg)">'
+      : ICONE_PDF;
+    const info = it.tipo === "img" ? "Imagem · 1 página" : "PDF · " + it.paginas + (it.paginas === 1 ? " página" : " páginas");
+    li.innerHTML = '<span class="num">' + (i + 1) + '</span><span class="mini">' + mini + '</span>' +
+      '<div style="min-width:0"><div class="nome"></div><div class="info">' + info + (it.rot ? " · girado" : "") + '</div></div>' +
+      '<div class="acoes">' +
+      '<button type="button" data-a="cima" title="Subir" aria-label="Subir"' + (i === 0 ? " disabled" : "") + ">" + svg(ICONES.cima) + "</button>" +
+      '<button type="button" data-a="baixo" title="Descer" aria-label="Descer"' + (i === itens.length - 1 ? " disabled" : "") + ">" + svg(ICONES.baixo) + "</button>" +
+      '<button type="button" data-a="girar" title="Girar" aria-label="Girar">' + svg(ICONES.girar) + "</button>" +
+      '<button type="button" data-a="tirar" title="Tirar da lista" aria-label="Tirar da lista">' + svg(ICONES.tirar) + "</button></div>";
+    li.querySelector(".nome").textContent = it.nome;
+    li.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => acao(b.dataset.a, i)));
+    $("lista").appendChild(li);
+  });
+}
+
+function acao(a, i) {
+  if (a === "cima" && i > 0) [itens[i - 1], itens[i]] = [itens[i], itens[i - 1]];
+  if (a === "baixo" && i < itens.length - 1) [itens[i + 1], itens[i]] = [itens[i], itens[i + 1]];
+  if (a === "girar") itens[i].rot = (itens[i].rot + 90) % 360;
+  if (a === "tirar") { const [x] = itens.splice(i, 1); if (x.url) URL.revokeObjectURL(x.url); }
+  desenhar();
+}
+
+// Draws the image (rotated, at most LADO_MAX px on the long side) and returns PNG/JPEG bytes.
+async function imagemPronta(it) {
+  const w0 = it.img.naturalWidth, h0 = it.img.naturalHeight;
+  const esc = Math.min(1, LADO_MAX / Math.max(w0, h0));
+  const w = Math.round(w0 * esc), h = Math.round(h0 * esc);
+  const deitada = it.rot === 90 || it.rot === 270;
+  const c = document.createElement("canvas");
+  c.width = deitada ? h : w; c.height = deitada ? w : h;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.translate(c.width / 2, c.height / 2); g.rotate(it.rot * Math.PI / 180);
+  g.drawImage(it.img, -w / 2, -h / 2, w, h);
+  const tipo = it.png ? "image/png" : "image/jpeg";
+  const blob = await new Promise((ok) => c.toBlob(ok, tipo, 0.9));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), png: it.png, w: c.width, h: c.height };
+}
+
+async function gerar() {
+  const btn = $("btn-gerar"); btn.disabled = true; btn.textContent = "Gerando…";
+  try {
+    const saida = await PDFDocument.create();
+    for (const it of itens) {
+      if (it.tipo === "pdf") {
+        const doc = await PDFDocument.load(it.bytes, { ignoreEncryption: true });
+        const pags = await saida.copyPages(doc, doc.getPageIndices());
+        pags.forEach((p) => { if (it.rot) p.setRotation(degrees((p.getRotation().angle + it.rot) % 360)); saida.addPage(p); });
+      } else {
+        const im = await imagemPronta(it);
+        const emb = im.png ? await saida.embedPng(im.bytes) : await saida.embedJpg(im.bytes);
+        const [pw, ph] = im.w > im.h ? [A4[1], A4[0]] : A4;
+        const e = Math.min((pw - 2 * MARGEM) / im.w, (ph - 2 * MARGEM) / im.h);
+        const dw = im.w * e, dh = im.h * e;
+        saida.addPage([pw, ph]).drawImage(emb, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+      }
+    }
+    const bytes = await saida.save();
+    // Accents are dropped from the file name: some browsers and court systems (PJe) reject them.
+    let nome = ($("f-nome").value.trim() || "documento").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\.pdf$/i, "") + ".pdf";
+    ultimo = new File([bytes], nome, { type: "application/pdf" });
+    baixar();
+    const kb = bytes.length / 1024;
+    $("pronto-txt").textContent = "PDF pronto: " + nome + " (" + (kb < 1024 ? Math.max(1, Math.round(kb)) + " KB" : (kb / 1024).toFixed(1).replace(".", ",") + " MB") + ", " + saida.getPageCount() + (saida.getPageCount() === 1 ? " página)" : " páginas)");
+    $("btn-compartilhar").hidden = !(navigator.canShare && navigator.canShare({ files: [ultimo] }));
+    $("pronto").hidden = false;
+  } catch (e) {
+    console.error(e);
+    toast("Não foi possível gerar o PDF. Algum arquivo pode estar com senha ou danificado: tire-o da lista e tente de novo.");
+  } finally { btn.disabled = false; btn.textContent = "Gerar PDF"; }
+}
+
+function baixar() {
+  if (!ultimo) return;
+  const url = URL.createObjectURL(ultimo);
+  const a = document.createElement("a"); a.href = url; a.download = ultimo.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+$("btn-escolher").addEventListener("click", () => $("in-arq").click());
+$("btn-foto").addEventListener("click", () => $("in-foto").click());
+["in-arq", "in-foto"].forEach((id) => $(id).addEventListener("change", (e) => { adicionar(e.target.files); e.target.value = ""; }));
+$("btn-gerar").addEventListener("click", gerar);
+$("btn-baixar").addEventListener("click", baixar);
+$("btn-compartilhar").addEventListener("click", async () => { try { await navigator.share({ files: [ultimo], title: ultimo.name }); } catch (e) {} });
+$("btn-limpar").addEventListener("click", () => { itens.forEach((x) => x.url && URL.revokeObjectURL(x.url)); itens = []; $("f-nome").value = ""; desenhar(); });
+
+document.addEventListener("paste", (e) => {
+  const arqs = Array.from(e.clipboardData ? e.clipboardData.files : []);
+  if (!arqs.length) return;
+  e.preventDefault(); adicionar(arqs);
+});
+const drop = $("drop");
+["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("sobre"); }));
+["dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === "drop" || !e.relatedTarget) drop.classList.remove("sobre"); }));
+document.addEventListener("drop", (e) => { if (e.dataTransfer) adicionar(e.dataTransfer.files); });
+</script>
+</body>
+</html>
