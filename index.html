@@ -101,6 +101,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
       <button class="item" data-app="agenda" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><span>Agenda</span></button>
       <button class="item" data-app="custodias" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/></svg><span>Custódias</span></button>
       <button class="item" data-app="documentos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Gerador de contratos</span></button>
+      <button class="item" data-app="pix" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/></svg><span>Gerar Pix</span></button>
     </nav>
     <nav class="grupo" aria-label="Pessoal">
       <div class="lbl">Pessoal</div>
@@ -136,7 +137,7 @@ const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabMa
 const $ = (id) => document.getElementById(id);
 
 // ---------- menu ----------
-const APPS = ["agenda", "custodias", "documentos", "cobrancas", "ganhos"];
+const APPS = ["agenda", "custodias", "documentos", "cobrancas", "ganhos", "pix"];
 function abrir(app) {
   if (!APPS.includes(app)) app = "custodias";
   document.querySelectorAll(".item").forEach((b) => b.setAttribute("aria-current", b.dataset.app === app ? "page" : "false"));
@@ -185,7 +186,7 @@ onAuthStateChanged(auth, async (user) => {
   $("grupo-escritorio").hidden = !equipe;
   let inicial = location.hash.slice(1);
   if (!APPS.includes(inicial)) { try { inicial = localStorage.getItem("escritorio-app") || ""; } catch (e) {} }
-  if (!equipe && (inicial === "agenda" || inicial === "custodias" || inicial === "documentos" || !APPS.includes(inicial))) inicial = "cobrancas";
+  if (!equipe && (inicial === "agenda" || inicial === "custodias" || inicial === "documentos" || inicial === "pix" || !APPS.includes(inicial))) inicial = "cobrancas";
   abrir(inicial || "custodias");
 });
 </script>
