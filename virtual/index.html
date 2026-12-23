@@ -192,7 +192,7 @@ tela.addEventListener("pointermove", (e) => {
   if (arrasto && e.pointerId === arrasto.id) {
     const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY;
     if (!arrasto.mexeu && Math.hypot(e.clientX - arrasto.sx, e.clientY - arrasto.sy) > 6) { arrasto.mexeu = true; tela.classList.add("arrastando"); }
-    if (arrasto.mexeu) { const k = toque ? 0.0065 : 0.0045; eu3d.yaw += dx * k; eu3d.pitch = Math.max(-1.2, Math.min(eu3d.deitado ? 1.5 : 1.1, eu3d.pitch + dy * k)); esconderDica(); }
+    if (arrasto.mexeu) { const k = toque ? 0.0065 : 0.002; eu3d.yaw += dx * k; eu3d.pitch = Math.max(-1.2, Math.min(eu3d.deitado ? 1.5 : 1.1, eu3d.pitch + dy * k)); esconderDica(); }
     return;
   }
   if (e.pointerType === "mouse") { const h = acertar(e.clientX, e.clientY); tela.classList.toggle("sobre-pc", !!(h && (h.object.userData.pc || h.object.userData.cadeira || h.object.userData.cama || h.object.userData.telao))); }

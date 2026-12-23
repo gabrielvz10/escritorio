@@ -9,7 +9,7 @@ export const SALAS = {
   corredor: { nome: "Corredor", piso: "corredor", x0: 1, y0: 11, x1: 38, y1: 12 },
   recepcao: { nome: "Recepção", piso: "pedra", x0: 1, y0: 14, x1: 12, y1: 22 },
   telao: { nome: "Sala do telão", piso: "cinema", x0: 14, y0: 14, x1: 30, y1: 22 },
-  quarto: { nome: "Quarto", piso: "madeira2", x0: 32, y0: 14, x1: 38, y1: 20 },
+  quarto: { nome: "Dormitório", piso: "madeira2", x0: 32, y0: 14, x1: 38, y1: 20 },
 };
 const PORTAS = [[6, 10], [7, 10], [19, 10], [20, 10], [21, 10], [32, 10], [33, 10], [8, 13], [9, 13], [34, 13], [35, 13], [13, 15], [13, 16], [6, 23], [7, 23]];
 export const piso = []; // piso[y][x] = room id, "porta", "entrada" or null (wall)
@@ -26,8 +26,8 @@ const movel = (tipo, x, y, w = 1, h = 1, extra = {}) => { MOVEIS.push({ tipo, x,
 // Dr. Rafael
 movel("tapete", 3, 3, 8, 5, { livre: true, cor: "#7a2e2e", borda: "#c9a227" });
 movel("estante", 2, 1, 3, 1); movel("estante", 9, 1, 2, 1);
-movel("mesa", 5, 4, 4, 1, { monitor: [6], cor: "#5e3a21" });
-movel("cadeira-chefe", 7, 3, 1, 1, { costas: "cima" }); movel("cadeira", 5, 6); movel("cadeira", 8, 6);
+movel("mesa", 5, 4, 4, 1, { monitor: [6.5], cor: "#5e3a21" });
+movel("cadeira-chefe", 6, 3, 2, 1, { costas: "cima" }); movel("cadeira", 5, 6); movel("cadeira", 8, 6);
 movel("planta", 12, 1); movel("planta", 1, 9); movel("planta", 12, 9);
 // Meeting room
 movel("mesa", 17, 4, 7, 2, { cor: "#6b4429" });
@@ -39,7 +39,7 @@ export const PCS = [{ n: 1, x: 29, y: 3 }, { n: 2, x: 34, y: 3 }, { n: 3, x: 29,
 PCS.forEach((p) => { movel("mesa", p.x, p.y, 2, 1, { monitor: [p.x], pc: p.n, cor: "#4a5068" }); p.senta = { x: p.x, y: p.y + 1 }; movel("cadeira-pc", p.x, p.y + 1, 1, 1, { livre: true }); });
 movel("servidor", 38, 1, 1, 2); movel("planta", 28, 9); movel("planta", 38, 9);
 // Corridor
-movel("planta", 1, 11); movel("bebedouro", 38, 11); movel("planta", 24, 11);
+movel("planta", 1, 11); movel("bebedouro", 38, 11);
 // Reception
 movel("tapete-logo", 4, 18, 6, 4, { livre: true });
 movel("balcao", 2, 16, 4, 1, { monitor: [3] }); movel("cadeira", 3, 15, 1, 1, { costas: "cima" });

@@ -167,7 +167,7 @@ quadro(33, 1.65, 1.0, 0, 1.3, 0.9, morros);
   { const z = 5.1, y = 1.75; caixa(0.05, QA + 0.12, QL + 0.12, madeira, 28.03, y, z); caixa(0.12, 0.03, QL * 0.6, madeira, 28.09, y - QA / 2 - 0.06, z); const p = new T.Mesh(new T.PlaneGeometry(QL, QA), new T.MeshBasicMaterial({ map: quadroTex, color: lin("#ece6da"), toneMapped: false })); p.position.set(28.06, y, z); p.rotation.y = Math.PI / 2; cena.add(p); }
   quadro(1.0, 1.65, 5.5, Math.PI / 2, 1.2, 0.85, morros); quadro(1.0, 1.65, 19, Math.PI / 2, 1.5, 1.05, morros); relogio(24.5, 2.2, 11.0, 0); relogio(10.5, 2.1, 23.0, Math.PI);
   await Promise.race([document.fonts ? document.fonts.load('600 60px "IBM Plex Sans"') : 0, new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-  [["Sala do Dr. Rafael", 7, 11.02, 0], ["Sala de reunião", 20.5, 11.02, 0], ["Computadores", 33, 11.02, 0], ["Recepção", 9, 12.98, Math.PI], ["Quarto", 35, 12.98, Math.PI], ["Sala do telão", 12.98, 16, -Math.PI / 2], ["Recepção", 14.02, 16, Math.PI / 2]].forEach(([t, x, z, r]) => {
+  [["Sala do Dr. Rafael", 7, 11.02, 0], ["Sala de reunião", 20.5, 11.02, 0], ["Computadores", 33, 11.02, 0], ["Recepção", 9, 12.98, Math.PI], ["Dormitório", 35, 12.98, Math.PI], ["Sala do telão", 12.98, 16, -Math.PI / 2], ["Recepção", 14.02, 16, Math.PI / 2]].forEach(([t, x, z, r]) => {
     const lado = Math.round(Math.sin(r)), frente = Math.round(Math.cos(r)); caixa(lado ? 0.02 : 1.5, 0.26, lado ? 1.5 : 0.02, ouro, x, 2.5, z); placa(texCanvas(tela(1024, 164, (g, w, h) => { g.fillStyle = "#16203a"; g.fillRect(0, 0, w, h); g.fillStyle = "#e6c869"; g.font = '600 84px "IBM Plex Sans", system-ui, sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, w / 2, h / 2 + 4); })), 1.46, 0.234, x + lado * 0.012, 2.5, z + frente * 0.012, r, 0.4); });
 
   // rugs
@@ -293,8 +293,8 @@ quadro(33, 1.65, 1.0, 0, 1.3, 0.9, morros);
           md.map.repeat.set(1, 1);
           if (grande) [-1, 1].forEach((k) => { caixa(0.12, 0.7, 1.1, md, cx + k * (m.w / 2 - 1.1), 0.38, cz); caixa(0.5, 0.04, 1.3, md, cx + k * (m.w / 2 - 1.1), 0.02, cz); });
           else { [-1, 1].forEach((k) => { caixa(0.62, 0.72, 0.82, md, cx + k * (m.w / 2 - 0.4), 0.36, cz); for (let i = 0; i < 3; i++) { caixa(0.54, 0.2, 0.012, md, cx + k * (m.w / 2 - 0.4), 0.14 + i * 0.225, cz - 0.415); caixa(0.14, 0.014, 0.02, ouro, cx + k * (m.w / 2 - 0.4), 0.16 + i * 0.225, cz - 0.43); } }); caixa(m.w - 1.3, 0.5, 0.03, md, cx, 0.46, cz + 0.36); caixa(m.w - 0.3, 0.012, 0.008, ouro, cx, 0.7, cz + 0.418); }
-          (m.monitor || []).forEach((mx) => monitor(mx + 0.55, m.y + 0.62, false, 0.78));
-          if (!grande) { caixa(0.32, 0.03, 0.24, "#7a2a26", cx + 0.7, 0.795, cz + 0.05).rotation.y = 0.2; vasinho(cx - 1.6, 0.78, cz + 0.12); balanca(cx + 1.35, 0.78, cz + 0.14); caixa(0.5, 0.012, 0.32, "#1e1b19", cx, 0.786, cz - 0.24);  }
+          (m.monitor || []).forEach((mx) => monitor(mx + 0.5, m.y + 0.6, false, 0.792));
+          if (!grande) { caixa(0.32, 0.03, 0.24, "#7a2a26", cx + 0.7, 0.795, cz + 0.05).rotation.y = 0.2; vasinho(cx - 1.6, 0.78, cz + 0.12); balanca(cx + 1.35, 0.78, cz + 0.14); caixa(1.05, 0.012, 0.52, "#1e1b19", cx, 0.786, cz - 0.17);  }
           else { [-2, 0, 2].forEach((k) => [-1, 1].forEach((l) => { const f = caixa(0.21, 0.004, 0.297, "#efe0c4", cx + k + 0.05, 0.783, cz + l * 0.52); f.rotation.y = k * 0.05 + l * 0.06; const c = cilindro(0.005, 0.005, 0.14, "#20345f", cx + k + 0.24, 0.786, cz + l * 0.5, 8); c.rotation.x = Math.PI / 2; })); vasinho(cx - 1, 0.78, cz, 1.3); vasinho(cx + 1, 0.78, cz, 1.3); monitor(cx + 2, cz + 0.3, true, 0.78); }
         } break;
       case "cadeira": { const s = naSala(m), b = ROT[m.costas || "baixo"]; if (s === "madeira") poltrona(cx, cz, b + Math.PI, "#6b3a2a", 0.88); else if (s === "madeira2") cadeiraSimples(cx, cz, b + Math.PI, "#5a3a34", 1.05, true); else cadeiraEscritorio(cx, cz, b); alvo(0.6, 0.9, 0.6, cx, cz); break; }
