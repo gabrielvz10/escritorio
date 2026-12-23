@@ -7,19 +7,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <!-- v= is the version: raise it here and in ../index.html on every change, so browsers drop the old files -->
-<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="stylesheet" href="estilo.css?v=8">
 <script type="importmap">
 { "imports": {
-  "./boneco.js": "./boneco.js?v=6",
-  "./cena3d.js": "./cena3d.js?v=6",
-  "./computador.js": "./computador.js?v=6",
-  "./comum.js": "./comum.js?v=6",
-  "./hyperbeam.js": "./hyperbeam.js?v=6",
-  "./mapa.js": "./mapa.js?v=6",
-  "./pessoa3d.js": "./pessoa3d.js?v=6",
-  "./quadro.js": "./quadro.js?v=6",
-  "./recorte.js": "./recorte.js?v=6",
-  "./telao.js": "./telao.js?v=6"
+  "./boneco.js": "./boneco.js?v=8",
+  "./cena3d.js": "./cena3d.js?v=8",
+  "./computador.js": "./computador.js?v=8",
+  "./comum.js": "./comum.js?v=8",
+  "./hyperbeam.js": "./hyperbeam.js?v=8",
+  "./mapa.js": "./mapa.js?v=8",
+  "./pessoa3d.js": "./pessoa3d.js?v=8",
+  "./quadro.js": "./quadro.js?v=8",
+  "./recorte.js": "./recorte.js?v=8",
+  "./telao.js": "./telao.js?v=8"
 } }
 </script>
 <style>
@@ -164,6 +164,7 @@ function cabe(x, y) { const cx = x + 0.5, cz = y + 0.5; for (const [a, b] of [[-
 function mover(dx, dy) { let ok = false; if (cabe(eu3d.x + dx, eu3d.y)) { eu3d.x += dx; ok = true; } if (cabe(eu3d.x, eu3d.y + dy)) { eu3d.y += dy; ok = true; } return ok; }
 
 function sentar(pc) {
+  esconderDica();
   if (estado.eu.cama) { eu3d.sentado = true; eu3d.deitado = pc; eu3d.rota = []; eu3d.yaw = 0; eu3d.pitch = 1.3; $("deitado").hidden = false; arrumarCamas(); atualizarSala(); return; }
   eu3d.sentado = true; eu3d.rota = []; eu3d.x = pc.senta.x; eu3d.y = pc.senta.y; eu3d.yaw = 0; eu3d.pitch = estado.eu.pc ? -0.12 : 0.16;
   if (estado.eu.pc) { abrirPc(pc.n, levantar); ligar(pc.n); } else sentarCadeira(pc.n); atualizarSala();

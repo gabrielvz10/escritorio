@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { salaDe, CHEGADA, CAMAS } from "./mapa.js";
-import { visualDe, rostoDesenhado, avatar } from "./boneco.js";
+import { visualDe, daEquipe, rostoDesenhado, avatar } from "./boneco.js";
 
 const fbApp = initializeApp({
   apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
@@ -44,8 +44,16 @@ export function quemDorme(acordado) { // acordado = someone who is out of the of
 // estado.fotos: uid -> { foto (PNG data URL of the cut-out head), pele (skin colour taken from the photo) }
 const rostos = new Map(), imagens = new Map();
 let aoVisual = null; // views rebuild a person when their look or photo changes
+// A photo is saved under the person's uid (camera button) or under "equipe-gabriel" etc. (the team's file, which works
+// even for who has never come in). When there are both, the newer one counts.
+const pessoaDe = (uid) => { const d = estado.usuario && uid === estado.usuario.uid ? estado.eu : estado.outros.get(uid); return d ? daEquipe(d.nome) : null; };
+function fotoDe(uid) { const a = estado.fotos.get(uid), k = pessoaDe(uid), b = k && estado.fotos.get("equipe-" + k); return a && b ? (b.em > a.em ? b : a) : a || b; }
+function mudouFoto(id) { // redraw whoever uses that photo
+  renderLista(); if (!aoVisual) return; if (!id.startsWith("equipe-")) return aoVisual(id);
+  [estado.usuario && estado.usuario.uid, ...estado.outros.keys()].forEach((uid) => { if (uid && "equipe-" + pessoaDe(uid) === id) aoVisual(uid); });
+}
 export function rostoDe(uid, v) {
-  const f = estado.fotos.get(uid), img = f && imagens.get(f.foto);
+  const f = fotoDe(uid), img = f && imagens.get(f.foto);
   const chave = img ? "f" + f.foto.length + f.foto.slice(-40) : "d" + v.pele + v.cabelo;
   const r = rostos.get(uid);
   if (r && r.chave === chave) return r.c;
@@ -55,9 +63,9 @@ export function rostoDe(uid, v) {
   rostos.set(uid, { chave, c }); return c;
 }
 function carregarFoto(uid, dados) {
-  if (!dados || !dados.foto) { if (estado.fotos.delete(uid)) { renderLista(); if (aoVisual) aoVisual(uid); } return; }
-  const atual = estado.fotos.get(uid); if (atual && atual.foto === dados.foto) return;
-  const img = new Image(); img.onload = () => { imagens.set(dados.foto, img); estado.fotos.set(uid, { foto: dados.foto, pele: dados.pele }); renderLista(); if (aoVisual) aoVisual(uid); };
+  if (!dados || !dados.foto) { if (estado.fotos.delete(uid)) mudouFoto(uid); return; }
+  const atual = estado.fotos.get(uid); if (atual && atual.foto === dados.foto && atual.em === dados.em) return;
+  const img = new Image(); img.onload = () => { imagens.set(dados.foto, img); estado.fotos.set(uid, { foto: dados.foto, pele: dados.pele, em: dados.em || 0 }); mudouFoto(uid); };
   img.src = dados.foto;
 }
 
@@ -82,13 +90,13 @@ export function montarInterface(dica) {
     <div class="acoes"><button type="button" id="rec-outra">Escolher outra foto</button><button type="button" id="rec-cancelar">Cancelar</button><button type="button" class="primary" id="rec-usar" disabled>Usar esta foto</button></div>
   </div>
 </div>
-<input type="file" id="rec-arquivo" accept="image/*" hidden>
+<input type="file" id="rec-arquivo" accept="image/*,.txt" hidden>
 <div class="aviso" id="aviso" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>`;
   document.body.insertAdjacentHTML("beforeend", html);
   $("dica").textContent = dica;
   $("quem-titulo").addEventListener("click", () => $("quem").classList.toggle("aberto"));
-  $("rec-arquivo").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) abrirRecorte(f); });
+  $("rec-arquivo").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) (/\.txt$/i.test(f.name) ? fotosDaEquipe(f) : abrirRecorte(f)); });
   $("rec-cancelar").addEventListener("click", () => { rec.vez++; $("recorte").hidden = true; });
   $("rec-usar").addEventListener("click", usarRecorte);
   $("rec-outra").addEventListener("click", () => $("rec-arquivo").click());
@@ -136,6 +144,14 @@ function mostrarRecorte(msg, cabeca) {
   $("rec-msg").textContent = msg; $("rec-usar").disabled = !cabeca;
   if (cabeca) { const e = Math.min(tela.width * 0.8 / cabeca.width, tela.height * 0.8 / cabeca.height), w = cabeca.width * e, h = cabeca.height * e; g.drawImage(cabeca, (tela.width - w) / 2, (tela.height - h) / 2, w, h); }
 }
+// The team's file: everybody's photo, already cut out, in one go. { gabriel: { foto, pele }, ... }
+async function fotosDaEquipe(arquivo) {
+  let lista; try { lista = Object.entries(JSON.parse(await arquivo.text())).filter(([k, d]) => daEquipe(k) === k && d && /^data:image\//.test(d.foto) && /^#[0-9a-f]{6}$/i.test(d.pele)); } catch (e) { lista = []; }
+  if (!lista.length) { toast("Esse arquivo não é o das fotos da equipe."); return; }
+  toast("Colocando as fotos…");
+  try { for (const [k, d] of lista) { const dados = { foto: d.foto, pele: d.pele, em: Date.now() }; await setDoc(doc(fs, COL_FOTOS, "equipe-" + k), dados); carregarFoto("equipe-" + k, dados); } toast("Pronto: " + lista.length + " fotos colocadas.", 5000); }
+  catch (e) { console.error(e); toast(e && e.code === "permission-denied" ? "O Firebase não deixou salvar as fotos. Falta publicar as regras." : "Não consegui salvar as fotos. Verifique a internet e tente de novo.", 8000); }
+}
 async function abrirRecorte(arquivo) {
   const vez = ++rec.vez; rec.resultado = null;
   $("recorte").hidden = false; mostrarRecorte("Recortando a cabeça da foto… (na primeira vez pode levar alguns segundos)", null);
@@ -155,7 +171,7 @@ async function usarRecorte() {
   const r = rec.resultado; if (!r) return;
   const foto = r.foto;
   $("rec-usar").disabled = true;
-  try { await setDoc(doc(fs, COL_FOTOS, rec.uid), { foto, pele: r.pele, em: Date.now() }); $("recorte").hidden = true; toast("Foto salva."); carregarFoto(rec.uid, { foto, pele: r.pele }); }
+  try { await setDoc(doc(fs, COL_FOTOS, rec.uid), { foto, pele: r.pele, em: Date.now() }); $("recorte").hidden = true; toast("Foto salva."); carregarFoto(rec.uid, { foto, pele: r.pele, em: Date.now() }); }
   catch (e) { console.error(e); toast("Não consegui salvar a foto. Tente de novo."); }
   finally { $("rec-usar").disabled = false; }
 }
@@ -215,7 +231,7 @@ export function conectar({ aoEntrar, aoOutro, aoSumir, visual }) {
     pararFotos = onSnapshot(collection(fs, COL_FOTOS), (s) => {
       const tem = new Set(); s.docs.forEach((d) => { tem.add(d.id); carregarFoto(d.id, d.data()); });
       for (const uid of [...estado.fotos.keys()]) if (!tem.has(uid)) carregarFoto(uid, null);
-    }, () => {});
+    }, (e) => { console.error(e); toast("Não consegui carregar as fotos da equipe" + (e && e.code === "permission-denied" ? ": falta publicar as regras no Firebase." : "."), 8000); });
     batida = setInterval(() => { renovarCracha(); salvarEu(); renderLista(); }, 45000);
   });
 }

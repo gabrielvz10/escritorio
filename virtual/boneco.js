@@ -15,7 +15,12 @@ const EQUIPE = {
   eduardo: { nome: "Eduardo", pele: "#c68a5e", cabelo: "#1d1612", roupa: "#2f4f86", gravata: "#5a6fb5" },
   lucas: { nome: "Lucas", pele: "#e0ac80", cabelo: "#1d1612", roupa: "#1c2a4a", gravata: "#1f3a7a" },
 };
-export function visualDe(uid, primeiroNome) { return { ...(EQUIPE[primeiroNome.normalize("NFD").replace(/[^a-zA-Z]/g, "").toLowerCase()] || visualPadrao(uid)) }; }
+// "Dr. Rafael", "Gabriel" or the start of an e-mail ("gabrielsilva10", for accounts without a name) -> the team member, or null.
+export function daEquipe(nome) {
+  const n = (nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^dra?\.?\s+/, "").split(/[ @]/)[0], so = n.replace(/[^a-z]/g, "");
+  return EQUIPE[so] ? so : /[\d._-]/.test(n) || so.length > 9 ? Object.keys(EQUIPE).find((k) => so.startsWith(k)) || null : null;
+}
+export function visualDe(uid, primeiroNome) { return { ...(EQUIPE[daEquipe(primeiroNome)] || visualPadrao(uid)) }; }
 // Old saved looks (from the pixel version) may have colours that are not in these lists.
 export function normalizar(v) {
   const p = visualPadrao("x"); v = v || {};
@@ -48,11 +53,15 @@ export function rostoDesenhado(pele, cabelo) {
 
 // Small round picture for lists.
 export function avatar(rosto, v, px) {
-  const c = document.createElement("canvas"); const d = Math.min(window.devicePixelRatio || 1, 3); c.width = c.height = Math.round(px * d); c.style.width = c.style.height = px + "px";
+  const c = document.createElement("canvas"); const d = Math.max(2, Math.min(window.devicePixelRatio || 1, 3)); c.width = c.height = Math.round(px * d); c.style.width = c.style.height = px + "px";
   const g = c.getContext("2d"), r = c.width / 2;
   g.fillStyle = v.roupa; g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.fill();
   g.save(); g.beginPath(); g.arc(r, r, r - d, 0, Math.PI * 2); g.clip();
-  if (rosto.recorte) { const h = c.width * 0.98, w = h * rosto.width / rosto.height; g.drawImage(rosto, (c.width - w) / 2, c.width * 0.06, w, h); }
+  if (rosto.recorte) { // the head fills the circle; shrunk by halves, because one big jump leaves the face jagged
+    const h = c.width * 1.02, w = h * rosto.width / rosto.height; let de = rosto;
+    while (de.height > h * 2) { const m = document.createElement("canvas"); m.width = Math.ceil(de.width / 2); m.height = Math.ceil(de.height / 2); const q = m.getContext("2d"); q.imageSmoothingQuality = "high"; q.drawImage(de, 0, 0, m.width, m.height); de = m; }
+    g.imageSmoothingQuality = "high"; g.drawImage(de, (c.width - w) / 2, c.width * 0.03, w, h);
+  }
   else g.drawImage(rosto, -r * 0.08, -r * 0.18, c.width * 1.16, c.width * 1.16 * ROSTO_H / ROSTO_W);
   g.restore();
   return c;

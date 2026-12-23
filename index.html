@@ -148,7 +148,7 @@ const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabMa
 const $ = (id) => document.getElementById(id);
 
 // ---------- menu ----------
-const VERSAO = { virtual: "?v=6" }; // raise together with v= in virtual/index.html, so browsers drop the old files
+const VERSAO = { virtual: "?v=8" }; // raise together with v= in virtual/index.html, so browsers drop the old files
 const APPS = ["agenda", "custodias", "documentos", "cobrancas", "ganhos", "pix", "pdf", "raiox", "virtual"];
 function abrir(app) {
   if (!APPS.includes(app)) app = "custodias";

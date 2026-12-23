@@ -20,8 +20,9 @@ const transmitindo = () => !!(fora.escritorioTransmissao && fora.escritorioTrans
 // ---------- panels ----------
 document.body.insertAdjacentHTML("beforeend", `
 <div class="painel sentado" id="sentado" hidden><span id="sentado-txt" role="status"></span><button type="button" id="sentado-sair">Levantar da cadeira</button></div>
+<div class="painel gravando" id="gravando" hidden><i></i><span id="gravando-txt"></span><button type="button" id="gravando-parar">Parar gravação</button></div>
 <div class="assistir" id="assistir" role="dialog" aria-label="Audiência ao vivo" hidden>
-  <div class="barra"><span class="aovivo"><i></i>Ao vivo</span><b id="assistir-quem"></b><button type="button" id="assistir-som" hidden>Ligar o som</button><button type="button" id="assistir-cheia">Tela cheia</button><button type="button" id="assistir-sair">Levantar da cadeira</button></div>
+  <div class="barra"><span class="aovivo"><i></i>Ao vivo</span><b id="assistir-quem"></b><button type="button" id="assistir-gravar" hidden>Gravar</button><button type="button" id="assistir-som" hidden>Ligar o som</button><button type="button" id="assistir-cheia">Tela cheia</button><button type="button" id="assistir-sair">Levantar da cadeira</button></div>
   <div class="palco-video"><video id="assistir-video" playsinline autoplay></video><div class="espera" id="assistir-espera"><p id="assistir-msg" role="status"></p><button type="button" id="assistir-denovo" hidden>Tentar de novo</button></div></div>
 </div>
 <div class="recorte" id="transmitir" hidden>
@@ -95,7 +96,30 @@ function legenda() {
   const l = negado ? "Só para quem foi escolhido" : vivo && desistiu === vivo.sessao ? "Sem imagem. Clique aqui para tentar de novo" : "Carregando a imagem…";
   if (vivo && l !== linhaTelao) { linhaTelao = l; h.pintar(vivo.nome, l); }
 }
-function desconectar() { const a = c; c = null; if (!a) return; clearTimeout(a.limite); if (a.parar) a.parar(); a.pc.close(); if (a.ref) deleteDoc(a.ref).catch(() => {}); $("assistir-video").srcObject = mini.srcObject = null; h.video(null); }
+// ---------- recording what I am watching ----------
+// It goes on when the large view closes or I walk away; it stops with the button, with the broadcast or on leaving the virtual office.
+let gravacao = null, querGravar = ""; // querGravar = the broadcast I asked to record; if the connection drops, a new file starts when it comes back
+const T = () => fora.escritorioTransmissao, podeGravar = () => !!(T() && T().podeGravar && T().podeGravar());
+function comecarGravacao() {
+  if (!c || gravacao || !mini.srcObject || !mini.srcObject.getVideoTracks().length) return;
+  try { const g = gravacao = T().gravar(mini.srcObject, (ok) => { if (gravacao === g) gravacao = null; toast(ok ? "Gravação baixada. Veja na pasta Downloads." : "Não deu para salvar a gravação.", 5000); atualizar(); }); }
+  catch (e) { console.error(e); querGravar = ""; toast("Não deu para gravar neste navegador."); }
+}
+function pararGravacao() { const g = gravacao; gravacao = null; if (g) g.parar(); }
+function alternarGravacao() {
+  if (transmitindo()) T().alternarGravacao();
+  else if (querGravar) { querGravar = ""; pararGravacao(); }
+  else if (vivo && c && c.pc.connectionState === "connected") { querGravar = vivo.sessao; comecarGravacao(); }
+  else toast("Espere a imagem aparecer para gravar.");
+  atualizar();
+}
+["assistir-gravar", "gravando-parar"].forEach((id) => $(id).addEventListener("click", alternarGravacao));
+function mostrarGravacao(ver, propria) {
+  const g = propria ? T().minhaGravacao() : gravacao, b = $("assistir-gravar"); b.hidden = !podeGravar() || !(propria || (c && c.pc.connectionState === "connected") || querGravar);
+  b.textContent = g ? "Parar gravação " + T().tempo(g) : querGravar && !propria ? "Parar gravação" : "Gravar"; b.classList.toggle("on", !!g);
+  $("gravando").hidden = propria || ver || !querGravar; if (!$("gravando").hidden) $("gravando-txt").textContent = g ? "Gravando " + T().tempo(g) : "Reconectando para gravar…";
+}
+function desconectar() { pararGravacao(); const a = c; c = null; if (!a) return; clearTimeout(a.limite); if (a.parar) a.parar(); a.pc.close(); if (a.ref) deleteDoc(a.ref).catch(() => {}); $("assistir-video").srcObject = mini.srcObject = null; h.video(null); }
 function tocarGrande() { // with sound; if the browser blocks it, silent with a button to turn the sound on
   const v = $("assistir-video"); if (!c) return; v.muted = false; $("assistir-som").hidden = true;
   v.play().catch((x) => { if (x.name === "NotAllowedError" && aberta()) { v.muted = true; v.play().catch(() => {}); $("assistir-som").hidden = false; } });
@@ -110,7 +134,7 @@ async function conectarVideo() {
   pc.addEventListener("track", (e) => { fluxo.addTrack(e.track); mini.play().catch(() => {}); if (aberta()) tocarGrande(); });
   pc.addEventListener("connectionstatechange", () => {
     if (c !== eu) return;
-    if (pc.connectionState === "connected") { clearTimeout(eu.limite); tentativas = 0; mensagem(""); h.video(mini); }
+    if (pc.connectionState === "connected") { clearTimeout(eu.limite); tentativas = 0; mensagem(""); h.video(mini); if (querGravar === eu.sessao) comecarGravacao(); }
     else if (pc.connectionState === "disconnected") mensagem("A internet falhou. Reconectando…");
     else if (pc.connectionState === "failed") falhou();
   });
@@ -149,12 +173,14 @@ function atualizar() {
   mostrarMinha(); legenda(); if ((c || minha) && mini.paused) mini.play().catch(() => {});
   const posso = !!vivo && !transmitindo(), propria = !!minha && transmitindo(), ver = posso ? aberto || !!cadeira : propria && aberto; if (!posso && !propria) aberto = false; // propria = the broadcaster looking at their own broadcast
   if (h.naSala()) naSalaEm = performance.now();
-  const quero = posso && (ver || performance.now() - naSalaEm < 8000); // a few seconds of patience for whoever just steps out
+  if (querGravar && (!vivo || querGravar !== vivo.sessao || desistiu === querGravar)) { querGravar = ""; pararGravacao(); }
+  const quero = posso && (ver || !!querGravar || performance.now() - naSalaEm < 8000); // a few seconds of patience for whoever just steps out
   if (!quero) { if (c) desconectar(); } else if ((!c || c.sessao !== vivo.sessao) && desistiu !== vivo.sessao) { tentativas = 0; conectarVideo(); }
   if (ver) {
     $("assistir-quem").textContent = propria ? "Sua transmissão" : "Audiência com " + vivo.nome; $("assistir-sair").textContent = cadeira ? "Levantar da cadeira" : "Fechar";
     if (!aberta()) { $("assistir").hidden = false; ocuparJanela(true); $("assistir-sair").focus({ preventScroll: true }); if (propria) tocarMinha(); else tocarGrande(); }
   } else if (aberta()) { $("assistir").hidden = true; $("assistir-video").pause(); if (!c) $("assistir-video").srcObject = null; ocuparJanela(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!vivo) toast("A transmissão terminou."); }
+  mostrarGravacao(ver, propria);
   $("sentado").hidden = !cadeira || ver;
   $("sentado-txt").textContent = transmitindo() ? "Você está transmitindo a audiência." : "Nenhuma audiência agora. Quando começar, abre aqui sozinha.";
   chamada.hidden = !posso || ver; chamada.textContent = vivo ? "Audiência ao vivo com " + vivo.nome + ". Assistir" : "";
