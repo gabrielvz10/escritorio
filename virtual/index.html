@@ -44,6 +44,7 @@
 <script type="module">
 import { W, H, PCS, CADEIRAS, CAMAS, lugarDe, noLugar, temCadeira, SALAS, ENTRADA, livre, caminho, livreMaisPerto, salaDe } from "./mapa.js";
 import { $, estado, online, montarInterface, conectar, salvarEu, quemDorme, el, pcOcupado, abrirPc, fecharPcPainel, esconderDica, toast, renderLista, rostoDe } from "./comum.js";
+import { ligar, desligar } from "./computador.js";
 import { ligarTelao, clicarTelao, sentarCadeira, sairDaCadeira, cadeiraOcupada, quemTransmite } from "./telao.js";
 import { ligarQuadro } from "./quadro.js";
 import { normalizar } from "./boneco.js";
@@ -150,10 +151,10 @@ function mover(dx, dy) { let ok = false; if (cabe(eu3d.x + dx, eu3d.y)) { eu3d.x
 function sentar(pc) {
   if (estado.eu.cama) { eu3d.sentado = true; eu3d.deitado = pc; eu3d.rota = []; eu3d.yaw = 0; eu3d.pitch = 1.3; $("deitado").hidden = false; arrumarCamas(); atualizarSala(); return; }
   eu3d.sentado = true; eu3d.rota = []; eu3d.x = pc.senta.x; eu3d.y = pc.senta.y; eu3d.yaw = 0; eu3d.pitch = estado.eu.pc ? -0.12 : 0.16;
-  if (estado.eu.pc) abrirPc(pc.n, levantar); else sentarCadeira(pc.n); atualizarSala();
+  if (estado.eu.pc) { abrirPc(pc.n, levantar); ligar(pc.n); } else sentarCadeira(pc.n); atualizarSala();
 }
 function levantar() {
-  fecharPcPainel(); sairDaCadeira(); const eu = estado.eu, pc = lugarDe(eu); if (!pc) return;
+  fecharPcPainel(); desligar(); sairDaCadeira(); const eu = estado.eu, pc = lugarDe(eu); if (!pc) return;
   sairDaCama(); eu.pc = eu.cadeira = eu.cama = null; eu3d.sentado = false; eu3d.rota = caminho(eu3d, pc.sai);
   marcarPosicao(true); atualizarSala();
 }
@@ -177,7 +178,7 @@ function irParaLugar(pc, campo) { // campo: "pc", "cadeira" or "cama"
   eu3d.sentado = false; eu3d.rota = caminho(eu3d, pc.senta); if (!eu3d.rota.length) sentar(pc);
   esconderDica();
 }
-function sairDoLugar() { const eu = estado.eu; if (lugarDe(eu)) { eu.pc = eu.cadeira = eu.cama = null; fecharPcPainel(); sairDaCadeira(); sairDaCama(); eu3d.sentado = false; } }
+function sairDoLugar() { const eu = estado.eu; if (lugarDe(eu)) { eu.pc = eu.cadeira = eu.cama = null; fecharPcPainel(); desligar(); sairDaCadeira(); sairDaCama(); eu3d.sentado = false; } }
 
 // ================= INPUT =================
 const teclas = new Set();
@@ -284,7 +285,8 @@ function loop(agora) {
   }
   PCS.forEach((pc) => { const m = telas[pc.n]; if (m) m.color.setScalar(usando.has(pc.n) ? 1 : 0.3); });
   leds.forEach((l) => l.m.color.set(Math.sin(tempo * (2 + (l.k % 6) * 0.7) + l.k) > 0 ? l.cor : "#16251c"));
-  mundo.quadroTelao(); renderer.render(cena, cam);
+  mundo.quadroTelao(); if (!$("pc").classList.contains("ligado")) renderer.render(cena, cam); // a computer that is on covers everything
+
   requestAnimationFrame(loop);
 }
 ligarQuadro(mundo.pintarQuadro);

@@ -68,10 +68,9 @@ export function montarInterface(dica) {
 <div class="painel dica" id="dica"></div>
 <div class="pc" id="pc" hidden>
   <div class="tela" role="dialog" aria-labelledby="pc-titulo">
-    <div class="barra"><b id="pc-titulo">Computador 1</b><button type="button" id="btn-levantar">Levantar do computador</button></div>
-    <div class="monitor"><div>
-      <p class="grande">Em desenvolvimento</p>
-      <p>O computador ainda não está funcionando. Em breve você vai poder usar por aqui.</p>
+    <div class="barra"><b id="pc-titulo">Computador 1</b><span id="pc-info" role="status"></span><button type="button" id="btn-levantar">Levantar do computador</button></div>
+    <div class="monitor"><div class="navegador" id="pc-navegador"></div><div class="msg" id="pc-msg" role="status">
+      <p class="grande" id="pc-msg-titulo"></p><p id="pc-msg-texto"></p><button type="button" id="pc-ligar" hidden>Tentar de novo</button>
     </div></div>
   </div>
 </div>
