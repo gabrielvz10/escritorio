@@ -6,7 +6,22 @@
 <title>Escritório virtual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilo.css">
+<!-- v= is the version: raise it here and in ../index.html on every change, so browsers drop the old files -->
+<link rel="stylesheet" href="estilo.css?v=6">
+<script type="importmap">
+{ "imports": {
+  "./boneco.js": "./boneco.js?v=6",
+  "./cena3d.js": "./cena3d.js?v=6",
+  "./computador.js": "./computador.js?v=6",
+  "./comum.js": "./comum.js?v=6",
+  "./hyperbeam.js": "./hyperbeam.js?v=6",
+  "./mapa.js": "./mapa.js?v=6",
+  "./pessoa3d.js": "./pessoa3d.js?v=6",
+  "./quadro.js": "./quadro.js?v=6",
+  "./recorte.js": "./recorte.js?v=6",
+  "./telao.js": "./telao.js?v=6"
+} }
+</script>
 <style>
 /* First person: the 3D view fills the page; on touch screens a stick at the bottom left walks. */
 #cena { filter: saturate(1.14) contrast(1.05); position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }

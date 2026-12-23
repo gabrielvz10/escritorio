@@ -13,7 +13,7 @@ let vivo = null, visto = { ativo: 0, em: 0 }, cadeira = null, h = null; // h = w
 const fora = (() => { try { return window.top.document && window.top; } catch (e) { return window; } })();
 const pronta = new Promise((ok, erro) => {
   if (fora.escritorioTransmissao) return ok();
-  const s = fora.document.createElement("script"); s.type = "module"; s.src = new URL("./transmissao.js", import.meta.url).href; s.onload = () => ok(); s.onerror = erro; fora.document.head.appendChild(s);
+  const s = fora.document.createElement("script"); s.type = "module"; s.src = new URL("./transmissao.js", import.meta.url).href + new URL(import.meta.url).search; s.onload = () => ok(); s.onerror = erro; fora.document.head.appendChild(s);
 }); pronta.catch(() => {});
 const transmitindo = () => !!(fora.escritorioTransmissao && fora.escritorioTransmissao.ativa());
 

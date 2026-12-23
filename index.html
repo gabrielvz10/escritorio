@@ -148,11 +148,12 @@ const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabMa
 const $ = (id) => document.getElementById(id);
 
 // ---------- menu ----------
+const VERSAO = { virtual: "?v=6" }; // raise together with v= in virtual/index.html, so browsers drop the old files
 const APPS = ["agenda", "custodias", "documentos", "cobrancas", "ganhos", "pix", "pdf", "raiox", "virtual"];
 function abrir(app) {
   if (!APPS.includes(app)) app = "custodias";
   document.querySelectorAll(".item").forEach((b) => b.setAttribute("aria-current", b.dataset.app === app ? "page" : "false"));
-  const alvo = app + "/";
+  const alvo = app + "/" + (VERSAO[app] || "");
   if (!$("quadro").src.endsWith("/" + alvo)) $("quadro").src = alvo;
   try { localStorage.setItem("escritorio-app", app); } catch (e) {}
   if (location.hash !== "#" + app) history.replaceState(null, "", "#" + app);

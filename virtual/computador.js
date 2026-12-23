@@ -3,7 +3,7 @@
 import { $, estado } from "./comum.js";
 
 const SERVICO = "https://computadores.letzteanweisungen.workers.dev/"; // the worker's address (not a secret)
-const PRONTOS = [1, 2, 3, 4]; // computers that turn on; any other says "Em desenvolvimento"
+const PRONTOS = []; // computers that turn on (1 to 4); any other says "Em desenvolvimento". All off for now
 const AVISAR = 1800; // minutes left in the free month from which it is worth saying
 
 const MOTIVOS = {
