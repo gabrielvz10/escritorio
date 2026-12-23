@@ -15,10 +15,11 @@ const EQUIPE = {
   eduardo: { nome: "Eduardo", pele: "#c68a5e", cabelo: "#1d1612", roupa: "#2f4f86", gravata: "#5a6fb5" },
   lucas: { nome: "Lucas", pele: "#e0ac80", cabelo: "#1d1612", roupa: "#1c2a4a", gravata: "#1f3a7a" },
 };
-// "Dr. Rafael", "Gabriel" or the start of an e-mail ("gabrielsilva10", for accounts without a name) -> the team member, or null.
+const APELIDOS = { dudu: "eduardo", edu: "eduardo", rafa: "rafael", gabi: "gabriel", biel: "gabriel", luquinhas: "lucas" };
+// "Dr. Rafael", "Gabriel", "dudu" or the start of an e-mail ("gabrielsilva10", for accounts without a name) -> the team member, or null.
 export function daEquipe(nome) {
   const n = (nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^dra?\.?\s+/, "").split(/[ @]/)[0], so = n.replace(/[^a-z]/g, "");
-  return EQUIPE[so] ? so : /[\d._-]/.test(n) || so.length > 9 ? Object.keys(EQUIPE).find((k) => so.startsWith(k)) || null : null;
+  return EQUIPE[so] ? so : APELIDOS[so] ? APELIDOS[so] : /[\d._-]/.test(n) || so.length > 9 ? Object.keys(EQUIPE).find((k) => so.startsWith(k)) || null : null;
 }
 export function visualDe(uid, primeiroNome) { return { ...(EQUIPE[daEquipe(primeiroNome)] || visualPadrao(uid)) }; }
 // Old saved looks (from the pixel version) may have colours that are not in these lists.
