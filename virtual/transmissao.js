@@ -103,4 +103,4 @@ function mostrar() {
   const m = barra.querySelector(".mic"); m.hidden = !t.voz; m.style.display = t.voz ? "" : "none"; m.textContent = t.micLigado ? "Desligar meu microfone" : "Ligar meu microfone";
 }
 
-window.escritorioTransmissao = { iniciar, parar, ativa: () => !!t };
+window.escritorioTransmissao = { iniciar, parar, ativa: () => !!t, imagem: () => (t ? t.tela.getVideoTracks()[0] : null) };

@@ -182,28 +182,30 @@ quadro(33, 1.65, 1.0, 0, 1.3, 0.9, morros);
 
   // ---------- the big screen ----------
   // idle: the office's symbol and an invitation; live: who is broadcasting
-  const TX = (XE + XD) / 2, TL = 6.8, TA = 3.825, TY = 2.5, telaoCanvas = tela(1536, 864, () => {}), telaoTex = texCanvas(telaoCanvas), telaoMat = new T.MeshBasicMaterial({ map: telaoTex, toneMapped: false }); let vivo = null;
-  function pintarTelao(nome = vivo) {
-    vivo = nome; const g = telaoCanvas.getContext("2d"), w = 1536, h = 864, k = g.createRadialGradient(w / 2, h * 0.4, 40, w / 2, h / 2, 980);
+  const TX = (XE + XD) / 2, TL = 6.8, TA = 3.825, TY = 2.5, telaoCanvas = tela(1536, 864, () => {}), telaoTex = texCanvas(telaoCanvas), telaoMat = new T.MeshBasicMaterial({ map: telaoTex, toneMapped: false }); let vivo = null, vivoLinha = "";
+  function pintarTelao(nome = vivo, linha = vivoLinha) { // linha = what is going on while there is no picture yet
+    vivo = nome; vivoLinha = linha; const g = telaoCanvas.getContext("2d"), w = 1536, h = 864, k = g.createRadialGradient(w / 2, h * 0.4, 40, w / 2, h / 2, 980);
     k.addColorStop(0, nome ? "#5a2330" : "#2b4482"); k.addColorStop(1, nome ? "#170a10" : "#0d1530"); g.fillStyle = k; g.fillRect(0, 0, w, h);
     if (logo.naturalWidth) { const lw = nome ? 330 : 470, lh = lw * logo.naturalHeight / logo.naturalWidth; g.filter = "brightness(1.3)"; g.drawImage(logo, (w - lw) / 2, nome ? 90 : 120, lw, lh); g.filter = "none"; }
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.font = '700 82px "Sora", system-ui, sans-serif';
     if (nome) {
       g.fillText("Audiência ao vivo", w / 2 + 34, 480, w - 200); const m = g.measureText("Audiência ao vivo").width; g.fillStyle = "#ff4d4d"; g.beginPath(); g.arc(w / 2 + 34 - m / 2 - 52, 478, 24, 0, 7); g.fill();
-      g.fillStyle = "#f2d9c4"; g.font = '500 50px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(nome + " está transmitindo", w / 2, 590, w - 160); g.fillText("Clique aqui ou sente numa cadeira para assistir", w / 2, 668);
+      g.fillStyle = "#f2d9c4"; g.font = '500 50px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(nome + " está transmitindo", w / 2, 590, w - 160); g.fillText(linha, w / 2, 668, w - 160);
     } else { g.fillText("Sala do telão", w / 2, 610); g.fillStyle = "#c9d4ee"; g.font = '500 48px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("Clique aqui para transmitir uma audiência", w / 2, 710); }
     telaoTex.needsUpdate = true;
   }
   pintarTelao(); logo.addEventListener("load", () => pintarTelao());
   // the hearing itself on the screen; other proportions than 16:9 get black bars
-  let telaoFace = null, telaoVideo = null, telaoFilme = null;
+  let telaoFace = null, telaoVideo = null, telaoFilme = null, telaoQuadro = -1;
   function videoTelao(v) {
     if (telaoFilme) { telaoFilme.dispose(); telaoFilme = null; } telaoVideo = v;
-    if (v) { telaoFilme = new T.VideoTexture(v); telaoFilme.encoding = T.sRGBEncoding; telaoFilme.minFilter = telaoFilme.magFilter = T.LinearFilter; telaoFilme.anisotropy = aniso; }
+    if (v) { telaoFilme = new T.Texture(v); telaoFilme.generateMipmaps = false; telaoQuadro = -1; telaoFilme.encoding = T.sRGBEncoding; telaoFilme.minFilter = telaoFilme.magFilter = T.LinearFilter; telaoFilme.anisotropy = aniso; }
     telaoMat.map = telaoTex; telaoFace.scale.set(1, 1, 1);
   }
   function quadroTelao() { // once per frame
-    if (!telaoFilme || !telaoVideo.videoWidth) return; const r = telaoVideo.videoWidth / telaoVideo.videoHeight / (TL / TA); telaoMat.map = telaoFilme; telaoFace.scale.set(Math.min(1, r), Math.min(1, 1 / r), 1);
+    if (!telaoFilme || !telaoVideo.videoWidth || telaoVideo.readyState < 2) return;
+    if (telaoVideo.currentTime !== telaoQuadro) { telaoQuadro = telaoVideo.currentTime; telaoFilme.needsUpdate = true; } // read the picture ourselves: the browser may not announce new frames of a video that is out of sight
+    const r = telaoVideo.videoWidth / telaoVideo.videoHeight / (TL / TA); telaoMat.map = telaoFilme; telaoFace.scale.set(Math.min(1, r), Math.min(1, 1 / r), 1);
   }
   function montarTelao() {
     const p = new T.Mesh(new T.PlaneGeometry(TL, TA), telaoMat); p.position.set(TX, TY, ZN + 0.09); p.userData.telao = true; cena.add(p); clicaveis.push(p); telaoFace = p;

@@ -67,7 +67,7 @@ input { font: inherit; color: var(--ink); background: var(--surface); border: 1p
 @media (prefers-reduced-motion: reduce) { .dica { transition: none; } }
 
 /* big screen */
-.mini { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
+.mini { position: fixed; left: 0; bottom: 0; width: 32px; height: 18px; opacity: 0.02; pointer-events: none; }
 .chamada { display: block; width: 100%; margin-top: 8px; background: #b3261e; border-color: #b3261e; color: #fff; font-weight: 600; text-align: left; font-size: 0.84rem; }
 .sentado { left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; width: max-content; max-width: calc(100vw - 24px); font-size: 0.86rem; z-index: 4; }
 .sentado button { flex: none; }

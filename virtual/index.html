@@ -42,7 +42,7 @@
 <div class="painel sala-atual" id="sala-atual">Recepção</div>
 <div class="joy" id="joy" hidden><i id="joy-bola"></i></div>
 <script type="module">
-import { W, H, PCS, CADEIRAS, CAMAS, lugarDe, temCadeira, SALAS, ENTRADA, livre, caminho, livreMaisPerto, salaDe } from "./mapa.js";
+import { W, H, PCS, CADEIRAS, CAMAS, lugarDe, noLugar, temCadeira, SALAS, ENTRADA, livre, caminho, livreMaisPerto, salaDe } from "./mapa.js";
 import { $, estado, online, montarInterface, conectar, salvarEu, quemDorme, el, pcOcupado, abrirPc, fecharPcPainel, esconderDica, toast, renderLista, rostoDe } from "./comum.js";
 import { ligarTelao, clicarTelao, sentarCadeira, sairDaCadeira, cadeiraOcupada, quemTransmite } from "./telao.js";
 import { ligarQuadro } from "./quadro.js";
@@ -91,7 +91,7 @@ function refazer(uid) { const p = bonecos.get(uid); if (!p || !p.dados) return; 
 function chegouOutro(p) {
   const pc = lugarDe(p.dados);
   if (p.dados.cama) p.sentado = !p.rota.length; // in bed: arrumarCamas() lays the person down
-  else if (pc && Math.round(p.x) === pc.senta.x && Math.round(p.y) === pc.senta.y) { p.sentado = true; p.hx = 0; p.hz = -1; }
+  else if (pc && noLugar(p, pc)) { p.sentado = true; p.hx = 0; p.hz = -1; }
 }
 
 // ================= BEDS =================
@@ -248,7 +248,7 @@ function loop(agora) {
       const alvo = eu3d.rota[0], dx = alvo.x - eu3d.x, dy = alvo.y - eu3d.y, d = Math.hypot(dx, dy), passo = 3.4 * dt;
       if (d <= passo) { eu3d.x = alvo.x; eu3d.y = alvo.y; eu3d.rota.shift(); } else { eu3d.x += dx / d * passo; eu3d.y += dy / d * passo; }
       if (d > 0.05) { const want = Math.atan2(-dx, -dy); let diff = want - eu3d.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); eu3d.yaw += diff * Math.min(1, dt * 6); }
-      if (!eu3d.rota.length && lugarDe(estado.eu)) { const pc = lugarDe(estado.eu); if ( Math.round(eu3d.x) === pc.senta.x && Math.round(eu3d.y) === pc.senta.y) sentar(pc); }
+      if (!eu3d.rota.length && lugarDe(estado.eu)) { const pc = lugarDe(estado.eu); if (noLugar(eu3d, pc)) sentar(pc); }
       if (!eu3d.rota.length) marcarPosicao(true);
     }
     marcarPosicao(false); atualizarSala();

@@ -48,7 +48,7 @@ export function cadeiraOcupada(n) { for (const [, d] of estado.outros) if (onlin
 
 // ---------- broadcasting ----------
 export function clicarTelao() {
-  if (transmitindo()) { toast("Você está transmitindo. Para encerrar, use a barra no canto da tela."); return; }
+  if (transmitindo()) { aberto = true; atualizar(); return; }
   if (vivo) { aberto = true; atualizar(); return; }
   if (!navigator.mediaDevices || !fora.navigator.mediaDevices.getDisplayMedia) { toast("Para transmitir, abra o escritório virtual no computador."); return; }
   const lista = $("tr-pessoas"); lista.replaceChildren();
@@ -80,9 +80,21 @@ $("tr-ir").addEventListener("click", async () => {
 // Whoever is in the big-screen room receives the video, and it plays on the screen itself without sound.
 // Clicking the screen or sitting in an armchair opens the same video large, with sound.
 const mini = el("video", "mini"); mini.muted = true; mini.playsInline = true; mini.autoplay = true; mini.setAttribute("muted", ""); mini.setAttribute("aria-hidden", "true"); document.body.appendChild(mini);
-let c = null, tentativas = 0, desistiu = "", aberto = false, naSalaEm = -1e9; // c = my connection { pc, sessao, ref, parar, limite }; desistiu = broadcast I stopped trying to receive
+let c = null, tentativas = 0, desistiu = "", negado = false, aberto = false, naSalaEm = -1e9; // c = my connection { pc, sessao, ref, parar, limite }; desistiu = broadcast I stopped trying to receive
 const juntarRotas = (pc) => new Promise((ok) => { if (pc.iceGatheringState === "complete") return ok(); const lim = setTimeout(ok, 2500); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(lim); ok(); } }); });
 function mensagem(m, denovo) { $("assistir-espera").hidden = !m; $("assistir-msg").textContent = m || ""; $("assistir-denovo").hidden = !denovo; }
+// The broadcaster sees the same picture on the screen, straight from this computer.
+let minha = null;
+function mostrarMinha() {
+  const f = transmitindo() && fora.escritorioTransmissao.imagem ? fora.escritorioTransmissao.imagem() : null; if (f === minha) return; minha = f;
+  mini.srcObject = f ? new MediaStream([f]) : null; if (f) mini.play().catch(() => {}); h.video(f ? mini : null);
+}
+function tocarMinha() { const v = $("assistir-video"); v.srcObject = mini.srcObject; v.muted = true; $("assistir-som").hidden = true; mensagem(""); v.play().catch(() => {}); } // without sound, or it would echo
+let linhaTelao = "";
+function legenda() {
+  const l = negado ? "Só para quem foi escolhido" : vivo && desistiu === vivo.sessao ? "Sem imagem. Clique aqui para tentar de novo" : "Carregando a imagem…";
+  if (vivo && l !== linhaTelao) { linhaTelao = l; h.pintar(vivo.nome, l); }
+}
 function desconectar() { const a = c; c = null; if (!a) return; clearTimeout(a.limite); if (a.parar) a.parar(); a.pc.close(); if (a.ref) deleteDoc(a.ref).catch(() => {}); $("assistir-video").srcObject = mini.srcObject = null; h.video(null); }
 function tocarGrande() { // with sound; if the browser blocks it, silent with a button to turn the sound on
   const v = $("assistir-video"); if (!c) return; v.muted = false; $("assistir-som").hidden = true;
@@ -110,7 +122,7 @@ async function conectarVideo() {
     eu.ref = ref; let respondida = false;
     eu.parar = onSnapshot(ref, (s) => {
       const d = s.exists() && s.data(); if (!d || c !== eu) return;
-      if (d.negado) { desconectar(); desistiu = alvo.sessao; mensagem(alvo.nome + " escolheu quem pode assistir a esta audiência, e você não está na lista."); return; }
+      if (d.negado) { negado = true; desconectar(); desistiu = alvo.sessao; mensagem(alvo.nome + " escolheu quem pode assistir a esta audiência, e você não está na lista."); return; }
       if (d.resposta && !respondida) { respondida = true; pc.setRemoteDescription({ type: "answer", sdp: d.resposta }).catch(falhou); }
     }, falhou);
   } catch (e) { console.error(e); falhou(); }
@@ -134,14 +146,15 @@ function ocuparJanela(sim) { if (moldura) moldura.style.cssText = sim ? "positio
 
 const aberta = () => !$("assistir").hidden;
 function atualizar() {
-  const posso = !!vivo && !transmitindo(), ver = posso && (aberto || !!cadeira); if (!posso) aberto = false;
+  mostrarMinha(); legenda(); if ((c || minha) && mini.paused) mini.play().catch(() => {});
+  const posso = !!vivo && !transmitindo(), propria = !!minha && transmitindo(), ver = posso ? aberto || !!cadeira : propria && aberto; if (!posso && !propria) aberto = false; // propria = the broadcaster looking at their own broadcast
   if (h.naSala()) naSalaEm = performance.now();
   const quero = posso && (ver || performance.now() - naSalaEm < 8000); // a few seconds of patience for whoever just steps out
   if (!quero) { if (c) desconectar(); } else if ((!c || c.sessao !== vivo.sessao) && desistiu !== vivo.sessao) { tentativas = 0; conectarVideo(); }
   if (ver) {
-    $("assistir-quem").textContent = "Audiência com " + vivo.nome; $("assistir-sair").textContent = cadeira ? "Levantar da cadeira" : "Fechar";
-    if (!aberta()) { $("assistir").hidden = false; ocuparJanela(true); $("assistir-sair").focus({ preventScroll: true }); tocarGrande(); }
-  } else if (aberta()) { $("assistir").hidden = true; $("assistir-video").pause(); ocuparJanela(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!vivo) toast("A transmissão terminou."); }
+    $("assistir-quem").textContent = propria ? "Sua transmissão" : "Audiência com " + vivo.nome; $("assistir-sair").textContent = cadeira ? "Levantar da cadeira" : "Fechar";
+    if (!aberta()) { $("assistir").hidden = false; ocuparJanela(true); $("assistir-sair").focus({ preventScroll: true }); if (propria) tocarMinha(); else tocarGrande(); }
+  } else if (aberta()) { $("assistir").hidden = true; $("assistir-video").pause(); if (!c) $("assistir-video").srcObject = null; ocuparJanela(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!vivo) toast("A transmissão terminou."); }
   $("sentado").hidden = !cadeira || ver;
   $("sentado-txt").textContent = transmitindo() ? "Você está transmitindo a audiência." : "Nenhuma audiência agora. Quando começar, abre aqui sozinha.";
   chamada.hidden = !posso || ver; chamada.textContent = vivo ? "Audiência ao vivo com " + vivo.nome + ". Assistir" : "";
@@ -155,7 +168,7 @@ export function ligarTelao(acoes) {
   const ver = () => {
     const d = ultimo, ok = d && d.sessao && d.ativo && Date.now() - visto.em < SEM_SINAL_MS, antes = vivo;
     vivo = ok ? d : null; estado.aoVivo = !!vivo;
-    if ((antes && antes.sessao) !== (vivo && vivo.sessao)) { h.pintar(vivo ? vivo.nome : null); renderLista(); if (vivo && !cadeira && !transmitindo()) toast(vivo.nome + " começou a transmitir uma audiência."); }
+    if ((antes && antes.sessao) !== (vivo && vivo.sessao)) { negado = false; linhaTelao = ""; if (!vivo) h.pintar(null); renderLista(); if (vivo && !cadeira && !transmitindo()) toast(vivo.nome + " começou a transmitir uma audiência."); }
     atualizar();
   };
   onAuthStateChanged(auth, (u) => {

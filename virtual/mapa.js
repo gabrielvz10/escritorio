@@ -36,7 +36,7 @@ movel("cadeira", 16, 4, 1, 1, { costas: "esq" }); movel("cadeira", 24, 5, 1, 1, 
 movel("planta", 14, 1); movel("planta", 26, 1); movel("planta", 14, 9); movel("planta", 26, 9);
 // Computer room: 4 desks; the chair below each one is where you sit
 export const PCS = [{ n: 1, x: 29, y: 3 }, { n: 2, x: 34, y: 3 }, { n: 3, x: 29, y: 6 }, { n: 4, x: 34, y: 6 }];
-PCS.forEach((p) => { movel("mesa", p.x, p.y, 2, 1, { monitor: [p.x], pc: p.n, cor: "#4a5068" }); p.senta = { x: p.x, y: p.y + 1 }; movel("cadeira-pc", p.x, p.y + 1, 1, 1, { livre: true }); });
+PCS.forEach((p) => { movel("mesa", p.x, p.y, 2, 1, { monitor: [p.x], pc: p.n, cor: "#4a5068" }); p.senta = { x: p.x + 0.5, y: p.y + 1 }; /* centred on the desk, between two tiles */ movel("cadeira-pc", p.x, p.y + 1, 2, 1, { livre: true }); });
 movel("servidor", 38, 1, 1, 2); movel("planta", 28, 9); movel("planta", 38, 9);
 // Corridor
 movel("planta", 1, 11); movel("bebedouro", 38, 11);
@@ -58,6 +58,7 @@ PCS.forEach((p) => { p.sai = { x: p.senta.x, y: p.senta.y + 1 }; });
 export const temCadeira = (x, y) => CADEIRAS.some((c) => c.senta.x === x && c.senta.y === y);
 // The place someone has taken: a computer (d.pc), an armchair (d.cadeira) or a bed (d.cama), or null.
 export const lugarDe = (d) => (d && ((d.pc && PCS.find((q) => q.n === d.pc)) || (d.cadeira && CADEIRAS.find((q) => q.n === d.cadeira)) || (d.cama && CAMAS.find((q) => q.n === d.cama)))) || null;
+export const noLugar = (p, lugar) => Math.abs(p.x - lugar.senta.x) < 0.3 && Math.abs(p.y - lugar.senta.y) < 0.3;
 export const ENTRADA = { x: 6.5, y: 22 };
 export const CHEGADA = { x: 7, y: 21 };
 export const JANELAS = [3, 6, 16, 23, 30, 35]; // on the top outer wall
