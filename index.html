@@ -59,6 +59,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .btn-google svg { width: 18px; height: 18px; }
 .erro { color: #ff8a80; font-size: .9rem; }
+.so-cel { display: none; }
 /* phones: menu becomes a bar at the bottom */
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
@@ -73,7 +74,12 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .acoes button { padding: 0; width: 40px; min-height: 40px; display: grid; place-items: center; font-size: 15px; }
   .item { min-height: 52px; }
   .so-pc { display: none; }
+  .so-cel { display: inline; }
   .sem-quebra { white-space: nowrap; }
+  .grupo { display: contents; }
+  .item { flex: 1 0 auto; width: auto; min-width: 0; padding: 6px 0; font-size: 9.5px; letter-spacing: -0.15px; white-space: nowrap; }
+  .so-cap { display: inline-block; }
+  .so-cap::first-letter { text-transform: uppercase; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 </style>
@@ -100,17 +106,18 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
     <div class="marca"><img src="logo.png" alt="Rafael Grubert Advogado"><div class="nome-marca">Rafael Grubert</div><div class="sub-marca">ADVOGADO</div></div>
     <nav class="grupo" id="grupo-escritorio" aria-label="Escritório">
       <div class="lbl">Escritório</div>
+      <button class="item" data-app="virtual" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.6"/><circle cx="16.5" cy="8.5" r="2.2"/><path d="M3.5 19v-1.2A3.8 3.8 0 0 1 7.3 14h1.4a3.8 3.8 0 0 1 3.8 3.8V19M13 19v-.8a3.2 3.2 0 0 1 3.2-3.2h.6a3.2 3.2 0 0 1 3.2 3.2v.8"/></svg><span>Virtual</span></button>
       <button class="item" data-app="agenda" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg><span>Agenda</span></button>
       <button class="item" data-app="custodias" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/></svg><span>Custódias</span></button>
       <button class="item" data-app="raiox" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/></svg><span class="sem-quebra">Raio-X<span class="so-pc"> do crime</span></span></button>
-      <button class="item" data-app="documentos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Gerador de contratos</span></button>
-      <button class="item" data-app="pix" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/></svg><span>Gerar Pix</span></button>
-      <button class="item" data-app="pdf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Gerar PDF</span></button>
+      <button class="item" data-app="documentos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span><span class="so-pc">Gerador de contratos</span><span class="so-cel">Contratos</span></span></button>
+      <button class="item" data-app="pix" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/></svg><span><span class="so-pc">Gerar </span>Pix</span></button>
+      <button class="item" data-app="pdf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span><span class="so-pc">Gerar </span>PDF</span></button>
     </nav>
     <nav class="grupo" aria-label="Pessoal">
       <div class="lbl">Pessoal</div>
       <button class="item" data-app="cobrancas" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span>Cobranças</span></button>
-      <button class="item" data-app="ganhos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Meus ganhos</span></button>
+      <button class="item" data-app="ganhos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><span class="so-pc">Meus </span><span class="so-cap">ganhos</span></span></button>
     </nav>
     <div class="rodape">
       <div class="user"><div class="av" id="av">G</div><div style="min-width:0"><div class="nm" id="nome-user">—</div><div class="em" id="email-user"></div></div></div>
@@ -141,7 +148,7 @@ const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabMa
 const $ = (id) => document.getElementById(id);
 
 // ---------- menu ----------
-const APPS = ["agenda", "custodias", "documentos", "cobrancas", "ganhos", "pix", "pdf", "raiox"];
+const APPS = ["agenda", "custodias", "documentos", "cobrancas", "ganhos", "pix", "pdf", "raiox", "virtual"];
 function abrir(app) {
   if (!APPS.includes(app)) app = "custodias";
   document.querySelectorAll(".item").forEach((b) => b.setAttribute("aria-current", b.dataset.app === app ? "page" : "false"));
@@ -190,7 +197,7 @@ onAuthStateChanged(auth, async (user) => {
   $("grupo-escritorio").hidden = !equipe;
   let inicial = location.hash.slice(1);
   if (!APPS.includes(inicial)) { try { inicial = localStorage.getItem("escritorio-app") || ""; } catch (e) {} }
-  if (!equipe && (inicial === "agenda" || inicial === "custodias" || inicial === "documentos" || inicial === "pix" || inicial === "pdf" || inicial === "raiox" || !APPS.includes(inicial))) inicial = "cobrancas";
+  if (!equipe && (inicial === "agenda" || inicial === "custodias" || inicial === "documentos" || inicial === "pix" || inicial === "pdf" || inicial === "raiox" || inicial === "virtual" || !APPS.includes(inicial))) inicial = "cobrancas";
   abrir(inicial || "custodias");
 });
 </script>

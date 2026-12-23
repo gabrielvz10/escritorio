@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escritório virtual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<style>
+/* First person: the 3D view fills the page; on touch screens a stick at the bottom left walks. */
+#cena { filter: saturate(1.14) contrast(1.05); position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#cena.arrastando { cursor: grabbing; }
+#cena.sobre-pc { cursor: pointer; }
+.joy { position: fixed; left: 22px; bottom: 26px; width: 116px; height: 116px; border-radius: 50%; background: rgba(15, 20, 34, .38); border: 1px solid rgba(255,255,255,.28); touch-action: none; z-index: 3; }
+.joy i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.sala-atual { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); padding: 6px 12px; font-size: 0.82rem; font-weight: 600; z-index: 2; white-space: nowrap; }
+.mira { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.75); box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; z-index: 1; }
+.vinheta { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(24, 8, 6, .42) 100%); }
+.carregando { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: #10141f; color: #e9ecf3; font-size: 1rem; z-index: 1; }
+.carregando[hidden] { display: none; }
+@media (max-width: 640px) { .sala-atual { top: auto; bottom: 222px; } .dica { bottom: 156px; } }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script>
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+  window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
+})();
+</script>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="SkeletonUtils.js"></script>
+</head>
+<body>
+<canvas id="cena" aria-label="Escritório em primeira pessoa. Arraste para olhar, use W A S D ou clique no chão para andar."></canvas>
+<div class="vinheta"></div>
+<div class="mira"></div>
+<div class="carregando" id="carregando" role="status">Abrindo o escritório…</div>
+<div class="painel sala-atual" id="sala-atual">Recepção</div>
+<div class="joy" id="joy" hidden><i id="joy-bola"></i></div>
+<script type="module">
+import { W, H, PCS, CADEIRAS, CAMAS, lugarDe, temCadeira, SALAS, ENTRADA, livre, caminho, livreMaisPerto, salaDe } from "./mapa.js";
+import { $, estado, online, montarInterface, conectar, salvarEu, quemDorme, el, pcOcupado, abrirPc, fecharPcPainel, esconderDica, toast, renderLista, rostoDe } from "./comum.js";
+import { ligarTelao, clicarTelao, sentarCadeira, sairDaCadeira, cadeiraOcupada, quemTransmite } from "./telao.js";
+import { ligarQuadro } from "./quadro.js";
+import { normalizar } from "./boneco.js";
+import { montarCena } from "./cena3d.js";
+import { carregarPessoa, criarPessoa } from "./pessoa3d.js";
+const T = window.THREE;
+const toque = matchMedia("(pointer: coarse)").matches;
+montarInterface(toque ? "Ande com o controle e arraste a tela para olhar. Toque num computador, cadeira ou cama para usar." : "Arraste para olhar em volta. Ande com W A S D (ou setas) ou clicando no chão. Clique num computador, cadeira do telão ou cama para usar.");
+if (toque) $("joy").hidden = false;
+
+// ================= SCENE =================
+// The rooms and furniture are in cena3d.js, the people in pessoa3d.js.
+const OLHO = 1.64, OLHO_SENTADO = 1.2;
+const tela = $("cena");
+const renderer = new T.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+const cam = new T.PerspectiveCamera(66, 1, 0.05, 80); cam.rotation.order = "YXZ";
+function medir() { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < 640 ? 76 : 62; cam.updateProjectionMatrix(); }
+window.addEventListener("resize", medir); medir();
+let mundo;
+try { [mundo] = await Promise.all([montarCena(renderer), carregarPessoa(renderer.capabilities.getMaxAnisotropy())]); }
+catch (e) { $("carregando").textContent = "Não deu para carregar o escritório. Confira a internet e recarregue a página."; throw e; }
+const { cena, clicaveis, chao, telas, leds, texCanvas } = mundo;
+mundo.refletir(); $("carregando").hidden = true;
+
+// ================= OTHER PEOPLE (3D people in suits, with their photo as the face) =================
+const bonecos = new Map(); // uid -> { grupo, modelo, etq, nome, x, y, rota, hx, hz, ang, sentado, dados }
+const matSombra = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), k = g.createRadialGradient(64, 64, 4, 64, 64, 62); k.addColorStop(0, "rgba(0,0,0,.62)"); k.addColorStop(0.35, "rgba(0,0,0,.34)"); k.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = k; g.fillRect(0, 0, 128, 128); return new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }); })();
+function etiqueta(texto) {
+  const c = document.createElement("canvas"), g = c.getContext("2d"), fonte = '700 64px "Sora", system-ui, sans-serif'; g.font = fonte;
+  const w = Math.ceil(g.measureText(texto).width) + 40; c.width = w; c.height = 92;
+  g.font = fonte; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 12; g.strokeStyle = "rgba(30,14,12,.8)"; g.strokeText(texto, w / 2, 48); g.fillStyle = "#fff3e2"; g.fillText(texto, w / 2, 48);
+  const s = new T.Sprite(new T.SpriteMaterial({ map: texCanvas(c), depthWrite: false, toneMapped: false })); s.center.set(0.5, 0); s.userData.prop = w / 92; return s;
+}
+function boneco(uid, dados) {
+  let p = bonecos.get(uid); if (p) return p;
+  const v = normalizar(dados), modelo = criarPessoa(v, rostoDe(uid, v));
+  const sombra = new T.Mesh(new T.PlaneGeometry(1.15, 1.0), matSombra); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.02;
+  const grupo = new T.Group(); grupo.add(modelo.grupo); grupo.add(sombra); cena.add(grupo);
+  p = { grupo, modelo, sombra, cama: 0, x: ENTRADA.x, y: ENTRADA.y, rota: [], hx: 0, hz: 1, ang: 0, sentado: false, nome: null, dados };
+  bonecos.set(uid, p); return p;
+}
+function refazer(uid) { const p = bonecos.get(uid); if (!p || !p.dados) return; const v = normalizar(p.dados); p.modelo.trocar(v, rostoDe(uid, v)); }
+function chegouOutro(p) {
+  const pc = lugarDe(p.dados);
+  if (p.dados.cama) p.sentado = !p.rota.length; // in bed: arrumarCamas() lays the person down
+  else if (pc && Math.round(p.x) === pc.senta.x && Math.round(p.y) === pc.senta.y) { p.sentado = true; p.hx = 0; p.hz = -1; }
+}
+
+// ================= BEDS =================
+// Everyone who is out of the virtual office, and whoever chose to lie down, sleeps in a bed.
+function arrumarCamas() {
+  if (!estado.usuario || !estado.eu) return; const camas = quemDorme(quemTransmite()), deitados = new Map(), cheias = new Set();
+  camas.forEach((q, n) => { if (q.uid === meuUid()) { if (eu3d.deitado) cheias.add(n); return; } const p = bonecos.get(q.uid); if (p && (!online(p.dados) || p.sentado)) { deitados.set(q.uid, n); cheias.add(n); } });
+  for (const [uid, p] of bonecos) {
+    const n = deitados.get(uid) || 0, aqui = online(p.dados); p.grupo.visible = aqui || !!n; if (!aqui) { p.rota = []; p.sentado = false; }
+    if (n !== p.cama) { p.cama = n; p.modelo.deitar(!!n); p.sombra.visible = !n; p.ang = Math.PI; if (!n) { p.hx = 0; p.hz = -1; } }
+    const nome = (p.dados.nome || "Alguém") + (n ? "  z z z" : ""); if (p.nome !== nome) { if (p.etq) p.grupo.remove(p.etq); p.etq = etiqueta(nome); p.grupo.add(p.etq); p.nome = nome; }
+  }
+  CAMAS.forEach((c) => mundo.cobrir(c.n, cheias.has(c.n)));
+}
+
+// ================= ME =================
+const eu3d = { x: ENTRADA.x, y: ENTRADA.y, yaw: 0, pitch: -0.04, rota: [], sentado: false, deitado: null, olho: OLHO }; // deitado = the bed I am lying in
+const meuUid = () => estado.usuario && estado.usuario.uid;
+conectar({
+  aoEntrar(eu, acordou) {
+    eu3d.x = acordou ? eu.x : ENTRADA.x; eu3d.y = acordou ? eu.y : ENTRADA.y; eu3d.rota = caminho(eu3d, { x: eu.x, y: eu.y });
+    eu3d.yaw = 0; atualizarSala();
+  },
+  aoOutro(uid, dados, anterior) {
+    const p = boneco(uid, dados), antes = p.dados; p.dados = dados;
+    if (antes && antes !== dados && (antes.roupa !== dados.roupa || antes.gravata !== dados.gravata || antes.cabelo !== dados.cabelo || antes.pele !== dados.pele)) refazer(uid);
+    if (!online(dados)) return;
+    if (!anterior || !online(anterior)) { p.x = dados.x; p.y = dados.y; p.rota = []; p.sentado = false; chegouOutro(p); }
+    else if (dados.x !== anterior.x || dados.y !== anterior.y) { p.rota = caminho(p, { x: dados.x, y: dados.y }); p.sentado = false; }
+    else if (!lugarDe(dados)) p.sentado = false;
+    else if (!p.rota.length) chegouOutro(p);
+  },
+  aoSumir(uid) { const p = bonecos.get(uid); if (p) { cena.remove(p.grupo); bonecos.delete(uid); } },
+  visual(uid) { refazer(uid); },
+});
+
+// position sync: while walking, a few times per second at most
+let ultimoEnvio = 0, pendente = false;
+function marcarPosicao(forcar) {
+  const eu = estado.eu; if (!eu) return;
+  const x = Math.round(eu3d.x * 100) / 100, y = Math.round(eu3d.y * 100) / 100;
+  if (x === eu.x && y === eu.y && !forcar) return;
+  eu.x = x; eu.y = y; pendente = true;
+  const agora = performance.now();
+  if (forcar || agora - ultimoEnvio > 700) { ultimoEnvio = agora; pendente = false; salvarEu(); }
+}
+let salaMostrada = "";
+function atualizarSala() { const s = estado.eu && estado.eu.pc ? "Computador " + estado.eu.pc : salaDe(eu3d.x, eu3d.y); if (s !== salaMostrada) { salaMostrada = s; $("sala-atual").textContent = s; renderLista(); } }
+
+// collision: a 0.44 m wide body must stay on free tiles
+const R = 0.22;
+const pisavel = (x, y) => livre(x, y) && (!temCadeira(x, y) || (x === Math.floor(eu3d.x + 0.5) && y === Math.floor(eu3d.y + 0.5))); // armchairs are solid, except the one I am getting up from
+function cabe(x, y) { const cx = x + 0.5, cz = y + 0.5; for (const [a, b] of [[-R, -R], [R, -R], [-R, R], [R, R]]) if (!pisavel(Math.floor(cx + a), Math.floor(cz + b))) return false; return true; }
+function mover(dx, dy) { let ok = false; if (cabe(eu3d.x + dx, eu3d.y)) { eu3d.x += dx; ok = true; } if (cabe(eu3d.x, eu3d.y + dy)) { eu3d.y += dy; ok = true; } return ok; }
+
+function sentar(pc) {
+  if (estado.eu.cama) { eu3d.sentado = true; eu3d.deitado = pc; eu3d.rota = []; eu3d.yaw = 0; eu3d.pitch = 1.3; $("deitado").hidden = false; arrumarCamas(); atualizarSala(); return; }
+  eu3d.sentado = true; eu3d.rota = []; eu3d.x = pc.senta.x; eu3d.y = pc.senta.y; eu3d.yaw = 0; eu3d.pitch = estado.eu.pc ? -0.12 : 0.16;
+  if (estado.eu.pc) abrirPc(pc.n, levantar); else sentarCadeira(pc.n); atualizarSala();
+}
+function levantar() {
+  fecharPcPainel(); sairDaCadeira(); const eu = estado.eu, pc = lugarDe(eu); if (!pc) return;
+  sairDaCama(); eu.pc = eu.cadeira = eu.cama = null; eu3d.sentado = false; eu3d.rota = caminho(eu3d, pc.sai);
+  marcarPosicao(true); atualizarSala();
+}
+function irParaPc(pc) {
+  const quem = pcOcupado(pc.n); if (quem) { toast(quem + " está usando o Computador " + pc.n + "."); return; }
+  irParaLugar(pc, "pc");
+}
+function irParaCadeira(c) {
+  const quem = cadeiraOcupada(c.n); if (quem) { toast(quem + " está nessa cadeira."); return; }
+  if (estado.eu.cadeira !== c.n) irParaLugar(c, "cadeira");
+}
+function irParaCama(c) {
+  const q = quemDorme(quemTransmite()).get(c.n); if (q && q.uid !== meuUid()) { toast((q.nome || "Alguém") + " está dormindo nessa cama."); return; }
+  if (estado.eu.cama !== c.n) irParaLugar(c, "cama");
+}
+function sairDaCama() { if (!eu3d.deitado) return; eu3d.deitado = null; eu3d.pitch = -0.04; eu3d.yaw = 0; $("deitado").hidden = true; }
+{ const d = el("div", "painel sentado"); d.id = "deitado"; d.hidden = true; const b = el("button", null, "Levantar da cama"); b.type = "button"; b.addEventListener("click", levantar); d.append(el("span", null, "Você está dormindo."), b); document.body.appendChild(d); }
+addEventListener("keydown", (e) => { if (e.key === "Escape" && eu3d.deitado && $("recorte").hidden) levantar(); });
+function irParaLugar(pc, campo) { // campo: "pc", "cadeira" or "cama"
+  const eu = estado.eu; if (!eu) return; sairDoLugar(); eu[campo] = pc.n; eu.x = pc.senta.x; eu.y = pc.senta.y; salvarEu();
+  eu3d.sentado = false; eu3d.rota = caminho(eu3d, pc.senta); if (!eu3d.rota.length) sentar(pc);
+  esconderDica();
+}
+function sairDoLugar() { const eu = estado.eu; if (lugarDe(eu)) { eu.pc = eu.cadeira = eu.cama = null; fecharPcPainel(); sairDaCadeira(); sairDaCama(); eu3d.sentado = false; } }
+
+// ================= INPUT =================
+const teclas = new Set();
+addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; const k = e.key.toLowerCase(); if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) { teclas.add(k); if (k.startsWith("arrow")) e.preventDefault(); } });
+addEventListener("keyup", (e) => teclas.delete(e.key.toLowerCase()));
+addEventListener("blur", () => teclas.clear());
+const ray = new T.Raycaster(), ndc = new T.Vector2();
+function acertar(cx, cy) { const r = tela.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); return ray.intersectObjects(clicaveis, false)[0] || null; }
+let arrasto = null;
+tela.addEventListener("pointerdown", (e) => { arrasto = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mexeu: false }; tela.setPointerCapture(e.pointerId); });
+tela.addEventListener("pointermove", (e) => {
+  if (arrasto && e.pointerId === arrasto.id) {
+    const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY;
+    if (!arrasto.mexeu && Math.hypot(e.clientX - arrasto.sx, e.clientY - arrasto.sy) > 6) { arrasto.mexeu = true; tela.classList.add("arrastando"); }
+    if (arrasto.mexeu) { const k = toque ? 0.0065 : 0.0045; eu3d.yaw += dx * k; eu3d.pitch = Math.max(-1.2, Math.min(eu3d.deitado ? 1.5 : 1.1, eu3d.pitch + dy * k)); esconderDica(); }
+    return;
+  }
+  if (e.pointerType === "mouse") { const h = acertar(e.clientX, e.clientY); tela.classList.toggle("sobre-pc", !!(h && (h.object.userData.pc || h.object.userData.cadeira || h.object.userData.cama || h.object.userData.telao))); }
+});
+tela.addEventListener("pointerup", (e) => {
+  if (!arrasto || e.pointerId !== arrasto.id) return;
+  const foi = arrasto; arrasto = null; tela.classList.remove("arrastando");
+  if (foi.mexeu || !estado.eu) return;
+  const h = acertar(e.clientX, e.clientY); if (!h) return;
+  if (h.object.userData.pc) { irParaPc(PCS.find((q) => q.n === h.object.userData.pc)); return; }
+  if (h.object.userData.cadeira) { irParaCadeira(CADEIRAS[h.object.userData.cadeira - 1]); return; }
+  if (h.object.userData.cama) { irParaCama(CAMAS[h.object.userData.cama - 1]); return; }
+  if (h.object.userData.telao) { esconderDica(); clicarTelao(); return; }
+  const tx = Math.floor(h.point.x), ty = Math.floor(h.point.z);
+  const alvo = h.object === chao && livre(tx, ty) ? { x: tx, y: ty } : livreMaisPerto(Math.max(0, Math.min(W - 1, tx)), Math.max(0, Math.min(H - 1, ty)));
+  if (!alvo) return;
+  sairDoLugar(); eu3d.rota = caminho(eu3d, alvo); esconderDica();
+});
+tela.addEventListener("pointercancel", () => { arrasto = null; tela.classList.remove("arrastando"); });
+// touch stick
+const joy = { ativo: false, x: 0, y: 0, id: null };
+$("joy").addEventListener("pointerdown", (e) => { joy.ativo = true; joy.id = e.pointerId; $("joy").setPointerCapture(e.pointerId); moverJoy(e); esconderDica(); });
+$("joy").addEventListener("pointermove", (e) => { if (joy.ativo && e.pointerId === joy.id) moverJoy(e); });
+const soltarJoy = () => { joy.ativo = false; joy.x = joy.y = 0; $("joy-bola").style.transform = ""; };
+$("joy").addEventListener("pointerup", soltarJoy); $("joy").addEventListener("pointercancel", soltarJoy);
+function moverJoy(e) {
+  const r = $("joy").getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; }
+  joy.x = dx; joy.y = dy; $("joy-bola").style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+}
+
+// ================= LOOP =================
+function tamanhoEtq(p, y, z) { if (!p.etq) return; const longe = Math.hypot(cam.position.x - p.grupo.position.x, cam.position.z - p.grupo.position.z), a = Math.max(0.075, Math.min(0.3, longe * 0.036)); p.etq.scale.set(a * p.etq.userData.prop, a, 1); p.etq.position.set(0, y, z); }
+let camasEm = 0;
+let ultimo = performance.now(), tempo = 0;
+// slow phones and computers: draw with fewer pixels until it runs smoothly
+let quadros = 0, soma = 0;
+function ajustarNitidez(ms) { if (document.hidden || ms > 500) return; quadros++; soma += ms; if (quadros < 45) return; const media = soma / quadros, pr = renderer.getPixelRatio(); quadros = soma = 0; if (media > 34 && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.35)); medir(); } }
+function loop(agora) {
+  ajustarNitidez(agora - ultimo); const dt = Math.min(0.05, (agora - ultimo) / 1000); ultimo = agora; tempo += dt;
+  // my movement
+  if (estado.eu && !eu3d.sentado) {
+    const frente = (teclas.has("w") || teclas.has("arrowup") ? 1 : 0) - (teclas.has("s") || teclas.has("arrowdown") ? 1 : 0) - joy.y;
+    const lado = (teclas.has("d") ? 1 : 0) - (teclas.has("a") ? 1 : 0) + joy.x;
+    if (teclas.has("arrowleft")) eu3d.yaw += 2.2 * dt; if (teclas.has("arrowright")) eu3d.yaw -= 2.2 * dt;
+    const vel = (teclas.has("shift") ? 5 : 3) * dt;
+    if (Math.abs(frente) > 0.05 || Math.abs(lado) > 0.05) {
+      eu3d.rota = []; sairDoLugar();
+      const fx = -Math.sin(eu3d.yaw), fz = -Math.cos(eu3d.yaw), rx = Math.cos(eu3d.yaw), rz = -Math.sin(eu3d.yaw);
+      let mx = fx * frente + rx * lado, mz = fz * frente + rz * lado; const n = Math.hypot(mx, mz); if (n > 1) { mx /= n; mz /= n; }
+      mover(mx * vel, mz * vel); esconderDica();
+    } else if (eu3d.rota.length) {
+      const alvo = eu3d.rota[0], dx = alvo.x - eu3d.x, dy = alvo.y - eu3d.y, d = Math.hypot(dx, dy), passo = 3.4 * dt;
+      if (d <= passo) { eu3d.x = alvo.x; eu3d.y = alvo.y; eu3d.rota.shift(); } else { eu3d.x += dx / d * passo; eu3d.y += dy / d * passo; }
+      if (d > 0.05) { const want = Math.atan2(-dx, -dy); let diff = want - eu3d.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); eu3d.yaw += diff * Math.min(1, dt * 6); }
+      if (!eu3d.rota.length && lugarDe(estado.eu)) { const pc = lugarDe(estado.eu); if ( Math.round(eu3d.x) === pc.senta.x && Math.round(eu3d.y) === pc.senta.y) sentar(pc); }
+      if (!eu3d.rota.length) marcarPosicao(true);
+    }
+    marcarPosicao(false); atualizarSala();
+  }
+  if (pendente && performance.now() - ultimoEnvio > 700) marcarPosicao(true);
+  if (toque && $("joy").hidden !== eu3d.sentado) { soltarJoy(); $("joy").hidden = eu3d.sentado; } // nothing to steer while sitting or lying down
+  eu3d.olho += ((eu3d.sentado ? OLHO_SENTADO : OLHO) - eu3d.olho) * Math.min(1, dt * 8);
+  const andando = estado.eu && !eu3d.sentado && (eu3d.rota.length || teclas.size || joy.ativo);
+  const balanco = andando ? Math.sin(tempo * 9) * 0.025 : 0;
+  cam.position.set(eu3d.x + 0.5, eu3d.olho + balanco, eu3d.y + 0.5); cam.rotation.y = eu3d.yaw; cam.rotation.x = eu3d.pitch;
+  if (eu3d.deitado) cam.position.set(eu3d.deitado.x, 0.92, eu3d.deitado.pe + 1.62); // head on the pillow
+  if (agora - camasEm > 250) { camasEm = agora; arrumarCamas(); }
+  // others
+  const usando = new Set(); if (estado.eu && estado.eu.pc && eu3d.sentado) usando.add(estado.eu.pc);
+  for (const [, p] of bonecos) {
+    if (!p.grupo.visible) continue;
+    if (p.cama) { const c = CAMAS[p.cama - 1]; p.grupo.position.set(c.x, 0, c.pe + 0.13); p.grupo.rotation.y = Math.PI; p.modelo.atualizar(dt, 0, false); tamanhoEtq(p, 1.2, -1.5); continue; }
+    let vel = 0;
+    if (p.rota.length) {
+      const alvo = p.rota[0], dx = alvo.x - p.x, dy = alvo.y - p.y, d = Math.hypot(dx, dy), vp = p.rota.length > 6 ? 3.4 : 2.3, passo = vp * dt;
+      if (d > 0.001) { p.hx = dx / d; p.hz = dy / d; }
+      if (d <= passo) { p.x = alvo.x; p.y = alvo.y; p.rota.shift(); } else { p.x += dx / d * passo; p.y += dy / d * passo; }
+      vel = vp;
+      if (!p.rota.length) chegouOutro(p);
+    }
+    let alvoAng = Math.atan2(p.hx, p.hz), dAng = Math.atan2(Math.sin(alvoAng - p.ang), Math.cos(alvoAng - p.ang)); p.ang += dAng * Math.min(1, dt * 10);
+    p.grupo.rotation.y = p.ang;
+    p.modelo.atualizar(dt, vel, p.sentado);
+    p.modelo.virar(Math.atan2(cam.position.x - (p.x + 0.5), cam.position.z - (p.y + 0.5)) - p.ang);
+    if (p.sentado && p.dados && p.dados.pc) usando.add(p.dados.pc);
+    p.grupo.position.set(p.x + 0.5, 0, p.y + 0.5);
+    tamanhoEtq(p, p.sentado ? 1.5 : 1.84, 0);
+  }
+  PCS.forEach((pc) => { const m = telas[pc.n]; if (m) m.color.setScalar(usando.has(pc.n) ? 1 : 0.3); });
+  leds.forEach((l) => l.m.color.set(Math.sin(tempo * (2 + (l.k % 6) * 0.7) + l.k) > 0 ? l.cor : "#16251c"));
+  mundo.quadroTelao(); renderer.render(cena, cam);
+  requestAnimationFrame(loop);
+}
+ligarQuadro(mundo.pintarQuadro);
+ligarTelao({ irParaCadeira, levantar, pintar: mundo.pintarTelao, video: mundo.videoTelao, naSala: () => salaDe(eu3d.x, eu3d.y) === SALAS.telao.nome });
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
