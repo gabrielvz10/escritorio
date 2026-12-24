@@ -130,7 +130,7 @@ input[role="switch"] { appearance: none; width: 42px; height: 24px; border-radiu
 
 /* this office */
 .marca small { display: block; margin-top: -8px; color: var(--menu-muted); font-size: 13px; } .cartao.entrar { align-items: center; text-align: center; } .cartao.entrar :is(.google, button) { width: 100%; }
-.perm span small { display: block; color: var(--muted); font-size: 13px; } .perm.alta { border-top: 0; } dialog form > .chave { border-top: 1px solid var(--line); padding-top: 14px; }
+.perm span small { display: block; color: var(--muted); font-size: 13px; } .perm.alta { border-top: 0; grid-template-columns: minmax(0, 1fr); } .perm.alta .seg { display: flex; } .perm.alta .seg label { flex: auto; text-align: center; } dialog form > .chave { border-top: 1px solid var(--line); padding-top: 14px; }
 .estado-robo { display: grid; gap: 8px; } .estado-robo:empty { display: none; } .estado-robo p { display: flex; gap: 10px; align-items: flex-start; } .estado-robo i { font-style: normal; font-weight: 700; flex: none; width: 1em; text-align: center; } .estado-robo .ok i { color: var(--ok); } .estado-robo .mal i { color: var(--warn); }
 .item > span { min-width: 0; } .so-cel { display: none; } @media (max-width: 760px) { .side:not(.aberto) .so-cel { display: inline; } .side:not(.aberto) .so-pc { display: none; } .perm.alta .seg { flex-direction: column; } .perm.alta .seg label { border-left: 0; border-top: 1px solid var(--line); } .perm.alta .seg label:first-child { border-top: 0; } }
 html { font-synthesis: none; }

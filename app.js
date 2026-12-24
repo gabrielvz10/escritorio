@@ -22,7 +22,7 @@ const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e), semDr = (n) => (n |
 // ---------- the tools ----------
 const VER = ["Não acessa", "Só vê", "Vê e mexe"], USA = ["Não acessa", null, "Usa"];
 const TOOLS = [
-  ["virtual", "Virtual", '<circle cx="8" cy="7" r="2.6"/><circle cx="16.5" cy="8.5" r="2.2"/><path d="M3.5 19v-1.2A3.8 3.8 0 0 1 7.3 14h1.4a3.8 3.8 0 0 1 3.8 3.8V19M13 19v-.8a3.2 3.2 0 0 1 3.2-3.2h.6a3.2 3.2 0 0 1 3.2 3.2v.8"/>', ["Não acessa", "Só compartilha a tela", "Com bonequinhos"]],
+  ["virtual", "Virtual", '<circle cx="8" cy="7" r="2.6"/><circle cx="16.5" cy="8.5" r="2.2"/><path d="M3.5 19v-1.2A3.8 3.8 0 0 1 7.3 14h1.4a3.8 3.8 0 0 1 3.8 3.8V19M13 19v-.8a3.2 3.2 0 0 1 3.2-3.2h.6a3.2 3.2 0 0 1 3.2 3.2v.8"/>', ["Não acessa", "Só compartilha a tela", "Com bonequinhos", "Usa os dois"]],
   ["agenda", "Agenda", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>', VER],
   ["custodias", "Custódias", '<path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/>', VER],
   ["prazos", "Prazos", '<circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9 2.500h6"/>', VER],
@@ -34,20 +34,24 @@ const TOOLS = [
   ["ganhos", "Meus ganhos", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', USA, "Ganhos"],
 ].map(([id, nome, d, niveis, curto]) => ({ id, nome, d, niveis, curto }));
 const PESSOAL = ["cobrancas", "ganhos"];
+// Audiência: sharing the screen without the 3D office. It has no line of its own in Equipe: it follows the Virtual one.
+// virtual = 1 is only Audiência, 2 is only the 3D office, and 2 with audiencia = 1 is both (kept apart, so the database rules stay the same).
+const AUDIENCIA = { id: "audiencia", nome: "Audiência", d: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M12 13.5V8M9.5 10 12 7.5 14.5 10"/>' };
+const ABAS = TOOLS.flatMap((t) => (t.id === "virtual" ? [t, AUDIENCIA] : [t]));
 const PAGINAS = [
   ["avisos", "Avisos", SINO], ["equipe", "Equipe", '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M17 8v6M20 11h-6"/>'],
   ["ajustes", "Ajustes", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'],
 ].map(([id, nome, d]) => ({ id, nome, d }));
-const TODAS = Object.fromEntries(TOOLS.map((t) => [t.id, 2])), NADA = Object.fromEntries(TOOLS.map((t) => [t.id, 0]));
+const TODAS = Object.fromEntries(TOOLS.map((t) => [t.id, 2]).concat([["audiencia", 1]])), NADA = Object.fromEntries(ABAS.map((t) => [t.id, 0]));
 const FUNCOES = [
-  ["audiencias", "Só faz audiências", { ...NADA, virtual: 1 }],
+  ["audiencias", "Só faz audiências", { ...NADA, virtual: 1, audiencia: 1 }],
   ["advogado", "Advogado(a)", { ...TODAS }],
   ["assistente", "Assistente", { ...TODAS, raiox: 0, ganhos: 0 }],
   ["estagio", "Estagiário(a)", { ...TODAS, agenda: 1, custodias: 1, prazos: 1, pix: 0, cobrancas: 0, ganhos: 0 }],
 ];
-const VERSAO = "?v=13"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
-const alvoDe = (id) => (id === "virtual" && nivel(eu, id) < 2 ? "virtual/compartilhar.html" : id + "/index.html") + VERSAO;
-const nivel = (p, f) => (!p ? 0 : p.papel === "dono" ? 2 : Number((p.pode || {})[f]) || 0);
+const VERSAO = "?v=15"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
+const alvoDe = (id) => (id === "audiencia" ? "virtual/compartilhar.html" : id + "/index.html") + VERSAO;
+const nivel = (p, f) => (!p ? 0 : p.papel === "dono" ? 2 : f === "audiencia" && nivel(p, "virtual") === 1 ? 1 : Number((p.pode || {})[f]) || 0);
 
 // ---------- who is here ----------
 let eu = null, esc = null, equipe = [], prazos = [], soltarPrazos = null, aberto = "", chave = "", parar = [], entrada = 0, faltaEquipe = false;
@@ -122,12 +126,12 @@ function olharPrazos() {
   soltarPrazos = onSnapshot(collection(fs, "prazos"), (x) => { prazos = x.docs.map((d) => d.data()).filter((p) => p.dia && !p.cumprido); if (eu) { menu(); faixa(); } }, console.error);
 }
 const urgentes = () => [prazos.filter((p) => p.dia < hoje()).length, prazos.filter((p) => p.dia === hoje()).length], ehPagina = (id) => PAGINAS.some((p) => p.id === id);
-const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "avisos" ? !eu.externo && ["prazos", "custodias", "cobrancas"].some((f) => nivel(eu, f) > 0) : ehPagina(id) && dono();
+const podeAbrir = (id) => ABAS.some((t) => t.id === id) ? nivel(eu, id) > (id === "virtual" ? 1 : 0) : id === "avisos" ? !eu.externo && ["prazos", "custodias", "cobrancas"].some((f) => nivel(eu, f) > 0) : ehPagina(id) && dono();
 function menu() {
-  const urg = urgentes().reduce((a, b) => a + b, 0), nome = (x) => (x.id === "virtual" && nivel(eu, "virtual") < 2 ? "Compartilhar tela" : x.nome);
-  const botao = (x) => el("button.item", { onclick: () => abrir(x.id), "data-app": x.id }, svg(x.d), x.curto ? el("span", el("span.so-pc", x.nome), el("span.so-cel", x.curto)) : el("span", nome(x)), x.id === "prazos" && urg > 0 && el("i.conta", { ariaLabel: urg + (urg === 1 ? " prazo urgente" : " prazos urgentes") }, String(urg)));
-  const pode = TOOLS.filter((t) => podeAbrir(t.id)), a = pode.filter((t) => !PESSOAL.includes(t.id)).concat(PAGINAS.filter((p) => p.id === "avisos" && podeAbrir(p.id))).map(botao), b = pode.filter((t) => PESSOAL.includes(t.id)).map(botao), c = PAGINAS.filter((p) => p.id !== "avisos" && podeAbrir(p.id)).map(botao), todos = [...a, ...b, ...c];
-  const barra = ["virtual", "agenda", "custodias", "prazos", "cobrancas"].map((id) => todos.find((x) => x.dataset.app === id)).filter(Boolean); [...barra, ...todos.filter((x) => !barra.includes(x))].slice(0, 5).forEach((x) => x.classList.add("na-barra"));
+  const urg = urgentes().reduce((a, b) => a + b, 0);
+  const botao = (x) => el("button.item", { onclick: () => abrir(x.id), "data-app": x.id }, svg(x.d), x.curto ? el("span", el("span.so-pc", x.nome), el("span.so-cel", x.curto)) : el("span", x.nome), x.id === "prazos" && urg > 0 && el("i.conta", { ariaLabel: urg + (urg === 1 ? " prazo urgente" : " prazos urgentes") }, String(urg)));
+  const pode = ABAS.filter((t) => podeAbrir(t.id)), a = pode.filter((t) => !PESSOAL.includes(t.id)).concat(PAGINAS.filter((p) => p.id === "avisos" && podeAbrir(p.id))).map(botao), b = pode.filter((t) => PESSOAL.includes(t.id)).map(botao), c = PAGINAS.filter((p) => p.id !== "avisos" && podeAbrir(p.id)).map(botao), todos = [...a, ...b, ...c];
+  const barra = [podeAbrir("virtual") ? "virtual" : "audiencia", "agenda", "custodias", "prazos", "cobrancas"].map((id) => todos.find((x) => x.dataset.app === id)).filter(Boolean); [...barra, ...todos.filter((x) => !barra.includes(x))].slice(0, 5).forEach((x) => x.classList.add("na-barra"));
   const por = (id, t, l) => $(id).replaceChildren(...(l.length ? [el("div.lbl", t), ...l] : [])); por("menu-ferramentas", "Escritório", a); por("menu-pessoal", "Pessoal", b); por("menu-admin", "Administração", c);
   $("nome-user").textContent = eu.nome; $("email-user").textContent = eu.email; $("av").textContent = inicial(eu.nome); marcar();
 }
@@ -138,9 +142,9 @@ function faixa() {
   f.replaceChildren([at && n(at, "prazo atrasado", "prazos atrasados"), hj && (at ? n(hj, "vence hoje", "vencem hoje") : n(hj, "prazo vence hoje", "prazos vencem hoje"))].filter(Boolean).join(" e ") + ".", el("button", { onclick: () => abrir("prazos") }, "Ver prazos"));
 }
 function abrir(id, forcar) {
-  menuAberto(false); if (!podeAbrir(id)) id = (["custodias", ...TOOLS.map((t) => t.id)].find(podeAbrir)) || "nada";
+  menuAberto(false); if (id === "virtual" && !podeAbrir(id)) id = "audiencia"; if (!podeAbrir(id)) id = (["custodias", ...ABAS.map((t) => t.id)].find(podeAbrir)) || "nada";
   if (id === aberto && !forcar) return; aberto = id; marcar(); faixa(); history.replaceState(null, "", "#" + id); try { localStorage.setItem("escritorio-app", id); } catch (e) {}
-  const tool = TOOLS.some((t) => t.id === id), alvo = tool && alvoDe(id); $("quadro").hidden = !tool; $("pagina").hidden = tool; $("palco").scrollTop = 0;
+  const tool = ABAS.some((t) => t.id === id), alvo = tool && alvoDe(id); $("quadro").hidden = !tool; $("pagina").hidden = tool; $("palco").scrollTop = 0;
   if (tool) { if (!$("quadro").src.endsWith("/" + alvo)) $("quadro").src = alvo; $("pagina").replaceChildren(); } else { $("quadro").src = "about:blank"; desenhar(); }
 }
 addEventListener("hashchange", () => eu && esc && abrir(location.hash.slice(1)));
@@ -177,7 +181,7 @@ const cabeca = (t, p, b) => el("div.cabeca", el("div", el("h1", t), p && el("p",
 // ---------- team (only the owner) ----------
 function resumo(p) {
   if (p.papel === "dono") return "Administra o escritório. Pode tudo.";
-  const de = (n, t) => { const l = TOOLS.filter((x) => x.id !== "virtual" && nivel(p, x.id) === n).map((x) => x.nome); return l.length ? t + l.join(", ") : ""; }, v = nivel(p, "virtual"), so = [v === 1 && "Só compartilha a tela", v === 2 && "Virtual com bonequinhos", TOOLS.every((x) => x.id === "virtual" || nivel(p, x.id) === 2) ? "Usa todas as ferramentas" : de(2, "Usa: "), de(1, "Só vê: ")].filter(Boolean);
+  const de = (n, t) => { const l = TOOLS.filter((x) => x.id !== "virtual" && nivel(p, x.id) === n).map((x) => x.nome); return l.length ? t + l.join(", ") : ""; }, v = nivel(p, "virtual"), so = [v === 1 && "Só compartilha a tela", v === 2 && (nivel(p, "audiencia") ? "Audiência e virtual com bonequinhos" : "Virtual com bonequinhos"), TOOLS.every((x) => x.id === "virtual" || nivel(p, x.id) === 2) ? "Usa todas as ferramentas" : de(2, "Usa: "), de(1, "Só vê: ")].filter(Boolean);
   const mexe = ["agenda", "custodias"].some((f) => nivel(p, f) === 2) && (p.tudo ? "Edita também o que os outros cadastraram" : "Edita só o que cadastrou");
   return so.concat(mexe || []).join(". ") + (so.length ? "." : "Sem acesso a nada.");
 }
@@ -193,12 +197,13 @@ function convite(p) {
 const tirarBoneco = (p) => (p.uid ? Promise.all(["escritorio-virtual", "escritorio-virtual-fotos"].map((k) => deleteDoc(doc(fs, k, p.uid)))) : Promise.resolve()).catch(console.error);
 function editarPessoa(p) {
   const nome = el("input", { value: p ? p.nome : "", placeholder: "Ex.: Bruno Lima" }), email = el("input", { type: "email", value: p ? p.email : "", disabled: !!p, placeholder: "Ex.: bruno@gmail.com" }), er = erroBox();
-  let func = p ? p.funcao || "" : "", pode = p ? Object.fromEntries(TOOLS.map((t) => [t.id, nivel(p, t.id)])) : { ...NADA };
+  let func = p ? p.funcao || "" : "", pode = p ? Object.fromEntries(ABAS.map((t) => [t.id, nivel(p, t.id)])) : { ...NADA };
+  const marcado = (id) => (id === "virtual" && pode.virtual === 2 && pode.audiencia ? 3 : pode[id]), escolher = (id, i) => { pode[id] = Math.min(i, 2); if (id === "virtual") pode.audiencia = i === 1 || i === 3 ? 1 : 0; };
   const sel = el("select", { onchange: () => { func = sel.value; const f = FUNCOES.find((x) => x[0] === func); if (f) pode = { ...f[2] }; pintar(); } }, el("option", { value: "" }, p ? "Escolhido um por um" : "Escolher um por um"), FUNCOES.map(([v, t]) => el("option", { value: v }, t))); sel.value = func;
   const chave = (t, d, v) => { const i = el("input", { type: "checkbox", role: "switch", checked: v }); return { i, l: el("label.chave", el("span", el("b", t), el("small", d)), i) }; };
   const tudo = chave("Mexer no que é dos outros", "Edita e exclui custódias e compromissos que outra pessoa cadastrou.", !!(p && p.tudo)), rank = chave("Aparecer no ranking", "Entra na lista de quem fechou a custódia.", !!(p && p.ranking));
   const lista = el("div"), ver = () => { tudo.l.hidden = pode.agenda !== 2 && pode.custodias !== 2; rank.l.hidden = !pode.custodias; };
-  const linha = (t) => el("div.perm" + (t.id === "virtual" ? ".alta" : ""), el("span", t.nome, t.id === "agenda" && el("small", "Mostra também custódias, prazos e vencimentos"), PESSOAL.includes(t.id) && el("small", "Cada pessoa só vê os próprios")), el("div.seg", { role: "radiogroup", ariaLabel: t.nome }, t.niveis.map((n, i) => n && el("label", el("input", { type: "radio", name: "p-" + t.id, checked: pode[t.id] === i, onchange: () => { pode[t.id] = i; func = sel.value = ""; ver(); } }), n))));
+  const linha = (t) => el("div.perm" + (t.id === "virtual" ? ".alta" : ""), el("span", t.nome, t.id === "agenda" && el("small", "Mostra também custódias, prazos e vencimentos"), PESSOAL.includes(t.id) && el("small", "Cada pessoa só vê os próprios")), el("div.seg", { role: "radiogroup", ariaLabel: t.nome }, t.niveis.map((n, i) => n && el("label", el("input", { type: "radio", name: "p-" + t.id, checked: marcado(t.id) === i, onchange: () => { escolher(t.id, i); func = sel.value = ""; ver(); } }), n))));
   const pintar = () => { lista.replaceChildren(...TOOLS.map(linha)); ver(); };
   pintar(); const salvar = el("button.prim", { type: "submit" }, p ? "Salvar" : "Adicionar à equipe");
   const d = dialogo(el("form", { noValidate: true, onsubmit: async (e) => {
