@@ -1,9 +1,9 @@
 // The Avisos page: turning on Telegram and choosing when to be told. The robot on the server sends the messages (it uses the same avisos-calculo.js).
 import { collection, doc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calcular, ajuste, podeVer as pode, tempo, diaDe, horaDe, somaDias } from "./avisos-calculo.js?v=10";
+import { calcular, ajuste, podeVer as pode, tempo, diaDe, horaDe, somaDias } from "./avisos-calculo.js?v=11";
 
 const FONTES = ["prazos", "custodias"], NOMES = { prazos: "Prazos", custodias: "Custódias", cobrancas: "Cobranças" };
-export function criarAvisos({ el, svg, fs, auth, dialogo, cabeca, campo, recado, abrir: irPara, guardar, estado }) {
+export function criarAvisos({ el, svg, fs, auth, dialogo, cabeca, campo, recado, abrir: irPara, estado }) {
   const dados = { prazos: [], custodias: [], cobrancas: [] }; let soltas = [], pintar = () => {}, chegou = null;
   const eu = () => estado().eu, meu = () => eu().telegram, ehDono = () => eu().papel === "dono", gente = () => estado().equipe.filter((p) => p.ativo !== false), hoje = () => diaDe(new Date());
   const lista = () => { return calcular({ ...dados, cfg: estado().esc.avisos, equipe: gente() }); };
@@ -53,20 +53,20 @@ export function criarAvisos({ el, svg, fs, auth, dialogo, cabeca, campo, recado,
   // ---------- the page ----------
   const quandoTxt = (q) => { const d = diaDe(q), h = horaDe(q); return (d === hoje() ? "Hoje" : d === somaDias(hoje(), 1) ? "Amanhã" : q.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "").replace(/^./, (c) => c.toUpperCase())) + ", " + h; };
   function pagina() {
-    ligarFontes(); const { esc } = estado(), adm = ehDono(), c = ajuste(esc.avisos), salvar = () => guardar({ avisos: c }).then(() => pintar());
-    const fichas = (itens) => el("div.fichas", itens.map(([t, v, muda]) => el("label", el("input", { type: "checkbox", checked: v, disabled: !adm, onchange: (e) => { muda(e.target.checked); salvar(); } }), el("span", t))));
+    ligarFontes(); const { esc } = estado(), adm = ehDono(), c = ajuste(eu().avisos || esc.avisos), salvar = () => updateDoc(doc(fs, "acessos", eu().email), { avisos: c }).then(() => recado("Salvo."), (e) => { console.error(e); recado("Não consegui salvar. Verifique a internet e tente de novo."); });
+    const fichas = (itens) => el("div.fichas", itens.map(([t, v, muda]) => el("label", el("input", { type: "checkbox", checked: v, onchange: (e) => { muda(e.target.checked); salvar(); } }), el("span", t))));
     const na = (o, k, v) => (on) => { o[k] = on ? [...new Set([...o[k], v])].sort((a, b) => b - a) : o[k].filter((x) => x !== v); };
     const dias = (o, l) => l.map((k) => [k === 0 ? "No dia" : k === 1 ? "1 dia antes" : k + " dias antes", o.dias.includes(k), na(o, "dias", k)]);
-    const tipo = (k, texto, ...x) => { const o = c[k], miolo = el("div.aviso-miolo", { hidden: !o.ligado }, ...x); return pode(eu(), k) && el("div.aviso-tipo", el("label.chave", el("span", el("b", NOMES[k]), el("small", texto)), el("input", { type: "checkbox", role: "switch", checked: o.ligado, disabled: !adm, ariaLabel: "Avisar sobre " + NOMES[k].toLowerCase(), onchange: (e) => { o.ligado = e.target.checked; miolo.hidden = !o.ligado; salvar(); } })), miolo); };
-    const para = el("select", { disabled: !adm, onchange: () => { c.prazos.para = para.value; salvar(); } }, el("option", { value: "quem" }, "Só quem vai fazer"), el("option", { value: "todos" }, "Todos que usam Prazos")); para.value = c.prazos.para;
-    const hora = el("select", { disabled: !adm, onchange: () => { c.hora = hora.value; salvar(); } }, ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "18:00", "20:00"].map((h) => el("option", h))); hora.value = c.hora;
-    const quando = el("div.bloco", el("h2", "Quando avisar"), el("p.dica", adm ? "Vale para todo o escritório. Salva sozinho." : "Quem administra o escritório escolhe estes horários."),
-      el("div", tipo("prazos", "Pode marcar mais de um", fichas([...dias(c.prazos, [10, 5, 3, 2, 1, 0]), ["Todo dia, se atrasar", c.prazos.atraso, (v) => { c.prazos.atraso = v; }]]), campo("Quem recebe", para)),
+    const tipo = (k, texto, ...x) => { const o = c[k], miolo = el("div.aviso-miolo", { hidden: !o.ligado }, ...x); return pode(eu(), k) && el("div.aviso-tipo", el("label.chave", el("span", el("b", NOMES[k]), el("small", texto)), el("input", { type: "checkbox", role: "switch", checked: o.ligado, ariaLabel: "Avisar sobre " + NOMES[k].toLowerCase(), onchange: (e) => { o.ligado = e.target.checked; miolo.hidden = !o.ligado; salvar(); } })), miolo); };
+    const para = el("select", { onchange: () => { c.prazos.para = para.value; salvar(); } }, el("option", { value: "quem" }, "Só os que eu vou fazer"), el("option", { value: "todos" }, "Todos do escritório")); para.value = c.prazos.para;
+    const hora = el("select", { onchange: () => { c.hora = hora.value; salvar(); } }, ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "18:00", "20:00"].map((h) => el("option", h))); hora.value = c.hora;
+    const quando = el("div.bloco", el("h2", "Quando avisar"), el("p.dica", "Estas escolhas são só suas. Salva sozinho."),
+      el("div", tipo("prazos", "Pode marcar mais de um", fichas([...dias(c.prazos, [10, 5, 3, 2, 1, 0]), ["Todo dia, se atrasar", c.prazos.atraso, (v) => { c.prazos.atraso = v; }]]), campo("Quais prazos", para)),
         tipo("custodias", "Antes de cada audiência", fichas([["Na véspera", c.custodias.vespera, (v) => { c.custodias.vespera = v; }], ...[180, 120, 60, 30].map((m) => [tempo(m) + " antes", c.custodias.min.includes(m), na(c.custodias, "min", m)])])),
-        tipo("cobrancas", "Cada pessoa recebe só as próprias", fichas([...dias(c.cobrancas, [5, 3, 1, 0]), ["1 dia depois, se não pagar", c.cobrancas.atraso, (v) => { c.cobrancas.atraso = v; }]]))),
+        tipo("cobrancas", "Só as suas cobranças", fichas([...dias(c.cobrancas, [5, 3, 1, 0]), ["Todo dia, se atrasar", c.cobrancas.atraso, (v) => { c.cobrancas.atraso = v; }]]))),
       el("div.hora-aviso", campo("Horário dos avisos do dia", hora, "As custódias com horas ou minutos antes saem na hora certa delas.")));
     const topo = el("div"), prox = el("div.bloco");
-    pintar = () => { if (chegou) chegou(); if (!topo.isConnected && topo.dataset.foi) return; topo.dataset.foi = 1; if (!eu() || !estado().esc) return; topo.replaceChildren(blocoMeu(adm)); prox.replaceChildren(...proximos(adm)); };
+    pintar = () => { if (chegou) chegou(); if (!topo.isConnected && topo.dataset.foi) return; topo.dataset.foi = 1; if (!eu() || !estado().esc) return; topo.replaceChildren(blocoMeu(adm)); prox.replaceChildren(...proximos()); };
     pintar(); return [cabeca("Avisos no Telegram", "Cada pessoa recebe no celular, mesmo sem ninguém abrir o sistema."), topo, quando, prox];
   }
   function blocoMeu(adm) {
@@ -76,11 +76,10 @@ export function criarAvisos({ el, svg, fs, auth, dialogo, cabeca, campo, recado,
       el("div.acoes", t ? [el("button", { onclick: (e) => testar(e.currentTarget) }, "Mandar um teste"), el("button.perigo", { onclick: () => gravarMeu(null).catch(() => recado("Não consegui desligar. Tente de novo.")) }, "Desligar")] : el("button.prim", { onclick: guia }, "Ligar meu Telegram"))),
       adm && eq.length > 1 && el("p.dica.tg-equipe", (lig.length ? "Já ligaram: " + nomes(lig) + ". " : "") + (falta.length ? "Ainda não ligaram: " + nomes(falta) + "." : "")));
   }
-  function proximos(adm) {
-    const t = Date.now(), l = lista().filter((a) => a.quando > t && (adm || a.para.includes(eu().email))).slice(0, 6), eq = gente();
+  function proximos() {
+    const t = Date.now(), l = lista().filter((a) => a.quando > t && a.para.includes(eu().email)).slice(0, 6);
     if (!l.length) return [el("h2", "Próximos avisos"), el("p.dica", "Nenhum aviso marcado. Quando houver prazo, custódia ou cobrança chegando, aparece aqui.")];
-    const nomes = (x) => (x.para.length === eq.length && eq.length > 1 ? "toda a equipe" : x.para.map((e) => (eq.find((p) => p.email === e) || {}).curto || e).join(", "));
-    return [el("h2", "Próximos avisos"), el("p.dica", "O que vai sair, quando e para quem."), el("ul.tg-lista", l.map((x) => el("li", el("small", quandoTxt(x.quando)), el("div", el("b", x.titulo), el("span", x.linhas[0]), el("small", "Para " + nomes(x))))))];
+    return [el("h2", "Próximos avisos"), el("p.dica", "O que vai chegar para você."), el("ul.tg-lista", l.map((x) => el("li", el("small", quandoTxt(x.quando)), el("div", el("b", x.titulo), el("span", x.quem)))))];
   }
   return { pagina, soltar, atualizar: () => pintar() };
 }

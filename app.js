@@ -2,8 +2,8 @@
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { auth, fs } from "./nuvem.js?v=10";
-import { diaDe } from "./avisos-calculo.js?v=10";
-import { criarAvisos, SINO } from "./avisos.js?v=10";
+import { diaDe } from "./avisos-calculo.js?v=11";
+import { criarAvisos, SINO } from "./avisos.js?v=11";
 
 const $ = (id) => document.getElementById(id), hoje = () => diaDe(new Date());
 export function el(tag, o, ...filhos) { // el("p.dica", { onclick }, "text", otherElement)
@@ -52,7 +52,7 @@ const nivel = (p, f) => (!p ? 0 : p.papel === "dono" ? 2 : Number((p.pode || {})
 // ---------- who is here ----------
 let eu = null, esc = null, equipe = [], prazos = [], soltarPrazos = null, aberto = "", chave = "", parar = [], entrada = 0, faltaEquipe = false;
 const dono = () => !!eu && eu.papel === "dono";
-const avisos = criarAvisos({ el, svg, fs, auth, dialogo: (m) => dialogo(m), cabeca: (...a) => cabeca(...a), campo, recado, abrir: (id) => abrir(id), guardar: (d) => guardar(d), estado: () => ({ eu, esc, equipe }) });
+const avisos = criarAvisos({ el, svg, fs, auth, dialogo: (m) => dialogo(m), cabeca: (...a) => cabeca(...a), campo, recado, abrir: (id) => abrir(id), estado: () => ({ eu, esc, equipe }) });
 const soltar = () => { parar.forEach((f) => f()); parar = []; if (soltarPrazos) soltarPrazos(); soltarPrazos = null; prazos = []; avisos.soltar(); };
 const falhou = (e) => { console.error(e); recado(e && e.code === "permission-denied" ? "Você não tem permissão para mudar isso." : "Não consegui salvar. Verifique a internet e tente de novo."); };
 
