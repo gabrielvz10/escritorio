@@ -138,3 +138,4 @@ html { font-synthesis: none; }
 .marca img { width: 96px; height: auto; max-width: none; max-height: none; aspect-ratio: 360 / 247; object-fit: contain; flex: none; } .cartao .marca img { width: 128px; }
 /* symbol and name in the middle of the menu */
 .side .marca { align-items: center; text-align: center; padding: 8px 8px 10px; } .side .marca img { width: 112px; }
+.codigo { font-size: 44px; font-weight: 700; letter-spacing: .1em; text-align: center; font-variant-numeric: tabular-nums; padding: 14px 0; border-radius: 12px; background: var(--bg); }

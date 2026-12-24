@@ -233,3 +233,12 @@ function pgAjustes() {
 }
 const pgNada = () => [cabeca("Nenhuma ferramenta liberada", "Peça para quem administra o escritório liberar o que você precisa usar.")];
 setInterval(() => { if (eu && esc && hoje() !== dia) { dia = hoje(); pronto(); } }, 60000); let dia = hoje();
+
+// ---------- the client watches the hearing with a code (asked by virtual/transmissao.js) ----------
+window.escritorioRecado = recado;
+window.escritorioCodigo = (n) => {
+  const link = new URL("assistir.html", location.href).href.split(/[?#]/)[0] + "?c=" + n, t = "Para assistir à audiência, abra " + link + "\nCódigo: " + n;
+  const d = dialogo(el("div.miolo", el("h2", "Mostre a audiência para o cliente"), el("p", "O cliente abre o link no celular e só assiste. Ele não vê mais nada do escritório."),
+    el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba. Quem tiver o código consegue assistir."),
+    el("div.acoes", el("button.prim", { onclick: () => copiar(t, "Link e código copiados.") }, "Copiar link e código"), el("a.bt", { href: "https://wa.me/?text=" + encodeURIComponent(t), target: "_blank", rel: "noopener" }, "Mandar no WhatsApp"), el("button", { onclick: () => d.close() }, "Fechar"))));
+};

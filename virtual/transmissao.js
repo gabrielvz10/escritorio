@@ -53,8 +53,9 @@ async function iniciar({ nome, pode, comMicrofone }) {
 
 async function atender(eu, id, pedido) {
   const ref = doc(fs, "escritorio-telao-sinais", id);
-  if (eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
-  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); eu.pares.set(id, pc);
+  const cliente = pedido.de === "cliente"; // came with a code instead of an account
+  if (cliente ? !eu.codigo || pedido.codigo !== eu.codigo : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
+  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); pc.cliente = cliente; eu.pares.set(id, pc);
   pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") pc.close(); mostrar(); });
   try {
     await pc.setRemoteDescription({ type: "offer", sdp: pedido.oferta });
@@ -75,7 +76,7 @@ function desligar(eu) { // releases the screen and the microphone at once
   if (barra) { vaga.disconnect(); barra.remove(); barra = null; document.documentElement.style.removeProperty("--vaga-transmissao"); }
 }
 function parar() {
-  const eu = t; if (!eu) return; const ids = [...eu.pares.keys()]; desligar(eu);
+  const eu = t; if (!eu) return; const ids = [...eu.pares.keys()]; desligar(eu); if (eu.codigo) apagarCodigo(eu.codigo);
   setDoc(doc(fs, "escritorio-telao", "atual"), { uid: eu.uid, nome: "", sessao: "", pode: null, desde: 0, ativo: 0 }).catch(() => {});
   ids.forEach((id) => deleteDoc(doc(fs, "escritorio-telao-sinais", id)).catch(() => {}));
 }
@@ -125,6 +126,7 @@ let barra = null;
 // The bar has a strip of its own at the bottom: the page above it shrinks, so it never covers a button there.
 const vaga = new ResizeObserver(() => { if (barra) document.documentElement.style.setProperty("--vaga-transmissao", Math.ceil(barra.getBoundingClientRect().height) + 16 + "px"); });
 const assistindo = () => t ? [...t.pares.values()].filter((pc) => pc && pc.connectionState === "connected").length : 0;
+const clientes = () => t ? [...t.pares.values()].filter((pc) => pc && pc.cliente && pc.connectionState === "connected").length : 0;
 function montarBarra() {
   barra = document.createElement("div"); barra.id = "barra-transmissao"; barra.setAttribute("role", "region"); barra.setAttribute("aria-label", "Transmissão da audiência");
   barra.innerHTML = `<style>
@@ -136,18 +138,38 @@ function montarBarra() {
 #barra-transmissao :focus-visible { outline: 2px solid #3fae7e; outline-offset: 2px; }
 .app { height: calc(100% - var(--vaga-transmissao, 0px)); }
 #quadro { box-sizing: border-box; max-height: calc(100vh - var(--vaga-transmissao, 0px)); max-height: calc(100dvh - var(--vaga-transmissao, 0px)); }
-</style><i></i><span class="txt" role="status"></span><button type="button" class="mic"></button><button type="button" class="gravar"></button><button type="button" class="parar">Parar transmissão</button>`;
+</style><i></i><span class="txt" role="status"></span><button type="button" class="mic"></button><button type="button" class="gravar"></button><button type="button" class="cliente">Mostrar para o cliente</button><button type="button" class="parar">Parar transmissão</button>`;
   barra.querySelector(".parar").addEventListener("click", parar);
   barra.querySelector(".mic").addEventListener("click", () => { if (!t || !t.voz) return; t.micLigado = !t.micLigado; t.ganhoVoz.gain.value = t.micLigado ? 1 : 0; mostrar(); });
   barra.querySelector(".gravar").addEventListener("click", alternarGravacao);
+  barra.querySelector(".cliente").addEventListener("click", abrirCodigo);
   document.body.appendChild(barra); vaga.observe(barra);
 }
 function mostrar() {
   if (!barra || !t) return; const n = assistindo();
-  barra.querySelector(".txt").textContent = "Transmitindo no telão · " + (n === 0 ? "ninguém assistindo" : n === 1 ? "1 pessoa assistindo" : n + " pessoas assistindo");
+  barra.querySelector(".txt").textContent = "Transmitindo no telão · " + (n === 0 ? "ninguém assistindo" : n === 1 ? "1 pessoa assistindo" : n + " pessoas assistindo") + (clientes() ? " (" + (clientes() === 1 ? "1 cliente" : clientes() + " clientes") + ")" : "");
   const m = barra.querySelector(".mic"); m.hidden = !t.voz; m.style.display = t.voz ? "" : "none"; m.textContent = t.micLigado ? "Desligar meu microfone" : "Ligar meu microfone";
   const g = barra.querySelector(".gravar"); g.style.display = formato() ? "" : "none"; g.textContent = t.gravacao ? "Parar gravação " + tempo(t.gravacao) : "Gravar";
 }
 
-window.escritorioTransmissao = { iniciar, parar, ativa: () => !!t, imagem: () => (t ? t.tela.getVideoTracks()[0] : null),
+// ---------- the client watches on the phone ----------
+// A six-digit code that only works for this broadcast and dies with it. The page the client opens is assistir.html.
+const GUARDADO = "escritorio-codigo";
+const apagarCodigo = (n) => deleteDoc(doc(fs, "codigos", n)).then(() => { if (localStorage.getItem(GUARDADO) === n) localStorage.removeItem(GUARDADO); }).catch(() => {});
+async function abrirCodigo() {
+  const eu = t; if (!eu || eu.criando) return;
+  if (!eu.codigo) {
+    eu.criando = true; const velho = localStorage.getItem(GUARDADO); if (velho) await apagarCodigo(velho); // the computer was turned off in the middle of the last one
+    let falha; for (let k = 0; k < 3 && !eu.codigo; k++) { // a number already in use is refused: try another
+      const n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+      try { await setDoc(doc(fs, "codigos", n), { dono: eu.uid, sessao: eu.sessao, em: Date.now() }); eu.codigo = n; localStorage.setItem(GUARDADO, n); } catch (e) { falha = e; }
+    }
+    eu.criando = false;
+    if (!eu.codigo) { console.error(falha); window.escritorioRecado(falha && falha.code === "permission-denied" ? "Não consegui criar o código. Falta atualizar as regras do Firebase." : "Não consegui criar o código. Tente de novo.", 6000); return; }
+    if (t !== eu) { apagarCodigo(eu.codigo); return; }
+  }
+  window.escritorioCodigo(eu.codigo);
+}
+
+window.escritorioTransmissao = { iniciar, parar, abrirCodigo, ativa: () => !!t, imagem: () => (t ? t.tela.getVideoTracks()[0] : null),
   podeGravar: () => !!formato(), gravar, tempo, alternarGravacao, minhaGravacao: () => t && t.gravacao };

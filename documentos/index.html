@@ -219,8 +219,8 @@ textarea { resize: vertical; min-height: 70px; }
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="logica.js?v=4"></script>
-<script src="catalogo.js?v=4"></script>
+<script src="logica.js?v=3"></script>
+<script src="catalogo.js?v=3"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -528,7 +528,7 @@ function fraseOuErro() {
   if (v.forma === "livre") return (v.texto || "").trim() ? { frase: v.texto.trim() } : { erro: "Escreva como vai ser pago." };
   if (isNaN(valor)) return { erro: "Preencha o valor do contrato para montar a frase." };
   if (v.forma === "exito") return { frase: L.frasePagamento({ forma: "exito", valor }) };
-  if (v.forma === "avista") return v.dataPagamento ? { frase: L.frasePagamento({ forma: "avista", valor, dataPagamento: v.dataPagamento, direto: atual.modelo.avistaDireto }) } : { erro: "Escolha a data do pagamento." };
+  if (v.forma === "avista") return v.dataPagamento ? { frase: L.frasePagamento({ forma: "avista", valor, dataPagamento: v.dataPagamento }) } : { erro: "Escolha a data do pagamento." };
   const n = Math.floor(Number(v.parcelas));
   if (!(n >= 1 && n <= 120)) return { erro: "Informe o número de parcelas." };
   if (!v.primeiroVencimento) return { erro: "Escolha a data do 1º vencimento." };

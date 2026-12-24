@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0d0d0d">
+<title>Assistir à audiência</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css?v=11">
+<style>
+/* What the client sees: a code, then only the hearing. */
+body { background: #0d0d0d; } .cartao { text-align: center; } #cod { font-size: 34px; font-weight: 700; letter-spacing: .22em; text-align: center; padding-left: calc(12px + .22em); min-height: 66px; font-variant-numeric: tabular-nums; }
+#cod::placeholder { color: #6f6f6f; } .sala { position: fixed; inset: 0; background: #000; } .sala video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.barra { position: absolute; inset: auto 0 0; display: flex; gap: 10px; justify-content: center; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, rgba(0,0,0,.8)); } .barra button { background: rgba(30,30,30,.92); color: #fff; border-color: #5a5a5a; min-height: 48px; }
+.meio { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; gap: 14px; color: #e8ecf5; font-size: 18px; justify-items: center; }
+</style>
+</head>
+<body>
+<main class="porta" id="porta"><form class="cartao" id="form" novalidate>
+  <h1>Assistir à audiência</h1><p class="dica">Digite o código que o escritório enviou para você.</p>
+  <div class="campo"><label for="cod">Código de 6 números</label><input id="cod" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000"></div>
+  <p class="erro" id="erro" role="alert" hidden></p><button class="prim" type="submit" id="ir">Entrar</button>
+</form></main>
+<div class="sala" id="sala" hidden><video id="video" playsinline autoplay></video><div class="meio" id="meio" role="status"><span id="msg"></span><button type="button" id="denovo" hidden>Tentar de novo</button></div>
+  <div class="barra"><button type="button" id="som" hidden>Ligar o som</button><button type="button" id="cheia" hidden>Tela cheia</button><button type="button" id="sair">Sair</button></div></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeFirestore, collection, doc, getDoc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// No account here: the database only lets this page look up one code and ask to watch that broadcast.
+const $ = (id) => document.getElementById(id), fs = initializeFirestore(initializeApp({
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+}), {}), SERVIDORES = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
+let vez = 0, pc = null, ref = null, parar = [], tentativas = 0, sala = null, codigo = "";
+const erro = (m) => { $("erro").textContent = m; $("erro").hidden = !m; };
+$("cod").addEventListener("input", () => { const n = $("cod").value.replace(/\D/g, "").slice(0, 6); $("cod").value = n.length > 3 ? n.slice(0, 3) + " " + n.slice(3) : n; });
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault(); codigo = $("cod").value.replace(/\D/g, ""); if (codigo.length !== 6) { erro("O código tem 6 números. Confira a mensagem do escritório."); $("cod").focus(); return; }
+  $("ir").disabled = true; try { const s = await getDoc(doc(fs, "codigos", codigo)); if (!s.exists()) { erro("Este código não vale mais ou está errado. Peça outro ao escritório."); return; } erro(""); sala = s.data(); tentativas = 0; $("porta").hidden = true; $("sala").hidden = false; parar.push(onSnapshot(doc(fs, "codigos", codigo), (x) => { if (!x.exists()) acabou(); }, () => {})); conectar(); } catch (x) { console.error(x); erro(x && x.code === "permission-denied" ? "Este código não vale mais. Peça outro ao escritório." : "Não consegui abrir. Confira a internet e tente de novo."); } finally { $("ir").disabled = false; }
+});
+const msg = (m, b) => { $("msg").textContent = m; $("meio").hidden = !m; $("denovo").hidden = !b; };
+function soltar() { vez++; if (pc) pc.close(); pc = null; if (ref) deleteDoc(ref).catch(() => {}); ref = null; $("som").hidden = $("cheia").hidden = true; }
+function acabou() { soltar(); parar.forEach((f) => f()); parar = []; $("video").srcObject = null; msg("A audiência terminou. Pode fechar esta página."); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+const rotas = (p) => new Promise((ok) => { if (p.iceGatheringState === "complete") return ok(); const l = setTimeout(ok, 2500); p.addEventListener("icegatheringstatechange", () => { if (p.iceGatheringState === "complete") { clearTimeout(l); ok(); } }); });
+async function conectar() {
+  soltar(); const n = vez, p = pc = new RTCPeerConnection({ iceServers: SERVIDORES }), v = $("video"), fluxo = new MediaStream(); msg("Abrindo a audiência…"); v.srcObject = fluxo; v.muted = false;
+  const falhou = () => { if (n !== vez) return; if (++tentativas < 3) return conectar(); soltar(); msg("Não consegui receber a imagem. Tente por outra internet, como o 4G do celular.", true); }, limite = setTimeout(falhou, 20000);
+  p.addTransceiver("video", { direction: "recvonly" }); p.addTransceiver("audio", { direction: "recvonly" }); p.addEventListener("track", (e) => fluxo.addTrack(e.track));
+  p.addEventListener("connectionstatechange", () => { if (n !== vez) return; if (p.connectionState === "connected") { clearTimeout(limite); tentativas = 0; msg(""); $("cheia").hidden = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); $("som").hidden = false; }); } else if (p.connectionState === "disconnected") msg("A internet falhou. Voltando…"); else if (p.connectionState === "failed") { clearTimeout(limite); falhou(); } });
+  try {
+    await p.setLocalDescription(await p.createOffer()); await rotas(p); if (n !== vez) return;
+    const r = doc(collection(fs, "escritorio-telao-sinais")); await setDoc(r, { sessao: sala.sessao, de: "cliente", codigo, dono: sala.dono, oferta: p.localDescription.sdp, em: Date.now() }); if (n !== vez) { deleteDoc(r).catch(() => {}); return; } ref = r;
+    let ja = false; const s = onSnapshot(r, (x) => { const d = x.exists() && x.data(); if (n !== vez) return s && s(); if (d && d.negado) { clearTimeout(limite); return acabou(); } if (d && d.resposta && !ja) { ja = true; p.setRemoteDescription({ type: "answer", sdp: d.resposta }).catch(falhou); } }, () => {}); parar.push(s);
+  } catch (e) { if (n !== vez) return; clearTimeout(limite); if (e && e.code === "permission-denied") return acabou(); console.error(e); falhou(); } // denied: the broadcast is over
+}
+$("denovo").addEventListener("click", () => { tentativas = 0; conectar(); }); $("som").addEventListener("click", () => { $("video").muted = false; $("video").play(); $("som").hidden = true; });
+$("cheia").addEventListener("click", () => { const s = $("sala"), v = $("video"); if (document.fullscreenElement) document.exitFullscreen(); else if (s.requestFullscreen) s.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+document.addEventListener("fullscreenchange", () => { $("cheia").textContent = document.fullscreenElement ? "Sair da tela cheia" : "Tela cheia"; });
+$("sair").addEventListener("click", () => { soltar(); parar.forEach((f) => f()); parar = []; $("video").srcObject = null; $("sala").hidden = true; $("porta").hidden = false; }); addEventListener("pagehide", soltar);
+const c = new URLSearchParams(location.search).get("c"); if (c) { $("cod").value = c; $("cod").dispatchEvent(new Event("input")); } $("cod").focus();
+</script>
+</body>
+</html>
