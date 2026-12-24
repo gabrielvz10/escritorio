@@ -1,25 +1,27 @@
 <!doctype html>
-<html lang="pt-BR">
+<html class="t-virtual" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Escritório virtual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
 <!-- v= is the version: raise it here and in ../index.html on every change, so browsers drop the old files -->
-<link rel="stylesheet" href="estilo.css?v=9">
+<link rel="stylesheet" href="estilo.css?v=10">
+<script src="../acesso.js?v=10"></script>
 <script type="importmap">
 { "imports": {
-  "./boneco.js": "./boneco.js?v=9",
-  "./cena3d.js": "./cena3d.js?v=9",
-  "./computador.js": "./computador.js?v=9",
-  "./comum.js": "./comum.js?v=9",
-  "./hyperbeam.js": "./hyperbeam.js?v=9",
-  "./mapa.js": "./mapa.js?v=9",
-  "./pessoa3d.js": "./pessoa3d.js?v=9",
-  "./quadro.js": "./quadro.js?v=9",
-  "./recorte.js": "./recorte.js?v=9",
-  "./telao.js": "./telao.js?v=9"
+  "./boneco.js": "./boneco.js?v=10",
+  "./cena3d.js": "./cena3d.js?v=10",
+  "./computador.js": "./computador.js?v=10",
+  "./comum.js": "./comum.js?v=10",
+  "./hyperbeam.js": "./hyperbeam.js?v=10",
+  "./mapa.js": "./mapa.js?v=10",
+  "./pessoa3d.js": "./pessoa3d.js?v=10",
+  "./quadro.js": "./quadro.js?v=10",
+  "./recorte.js": "./recorte.js?v=10",
+  "./telao.js": "./telao.js?v=10"
 } }
 </script>
 <style>
@@ -36,7 +38,7 @@
 .carregando[hidden] { display: none; }
 @media (max-width: 640px) { .sala-atual { top: auto; bottom: 222px; } .dica { bottom: 156px; } }
 </style>
-<link rel="stylesheet" href="../tema.css">
+<link rel="stylesheet" href="../tema.css?v=10">
 <script>
 (function () {
   var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
@@ -48,6 +50,7 @@
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="SkeletonUtils.js"></script>
+<link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 <canvas id="cena" aria-label="Escritório em primeira pessoa. Arraste para olhar, use W A S D ou clique no chão para andar."></canvas>

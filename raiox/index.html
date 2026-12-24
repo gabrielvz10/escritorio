@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="pt-BR">
+<html class="t-raiox" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Raio-X do crime</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Type an article or a crime name; the card shows the penalty and what fits (fiança, preventiva, ANPP...). Triage only. */
 :root {
@@ -47,7 +47,7 @@ h1, h2 { font-family: var(--f-display); margin: 0; } h1 { font-size: 1.5rem; } h
 .aviso { font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
 .cond { font-size: .84rem; background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 8px 11px; }
 </style>
-<link rel="stylesheet" href="../tema.css">
+<link rel="stylesheet" href="../tema.css?v=10">
 <style>
 html[data-tema="escuro"] .tag { background: #23304d; color: #c8d3ee; }
 html[data-tema="escuro"] .tag.r { background: #3f2024; color: #ff8a80; } html[data-tema="escuro"] .tag.v { background: #15302a; color: #5ccf94; }
@@ -55,6 +55,7 @@ html[data-tema="escuro"] .it.sim .ic { background: #15302a; color: #5ccf94; } ht
 html[data-tema="escuro"] .it.talvez .ic, html[data-tema="escuro"] .cond { background: #3a3115; color: #e9b44c; } html[data-tema="escuro"] .it.info .ic { background: #23304d; color: #c8d3ee; }
 html[data-tema="escuro"] .res button.sel { background: #2f2a17; }
 </style>
+<script src="../acesso.js?v=10"></script>
 <script>
 (function () {
   var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
@@ -62,6 +63,7 @@ html[data-tema="escuro"] .res button.sel { background: #2f2a17; }
   if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
 })();
 </script>
+<link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 <div class="wrap">

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="pt-BR">
+<html class="t-agenda" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Agenda do Escritório</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: month header + big month grid on the left, the chosen day's items on the right (stacked on phones). */
 :root {
@@ -18,13 +18,13 @@
   /* one colour per kind of item */
   --k-cust: #2f6fdc; --k-cust-soft: #e4ecfb;
   --k-cob: #d23b3b; --k-cob-soft: #fbe4e4;
-  --k-evt: #1e9a52; --k-evt-soft: #ddf3e6;
+  --k-pra: #a30d1b; --k-pra-soft: #a30d1b; --k-evt: #1e9a52; --k-evt-soft: #ddf3e6;
   color-scheme: light;
 }
 html[data-tema="escuro"] {
   --k-cust: #7fb0ff; --k-cust-soft: rgba(127,176,255,.14);
   --k-cob: #ff7676; --k-cob-soft: rgba(255,118,118,.15);
-  --k-evt: #5bd68c; --k-evt-soft: rgba(91,214,140,.15);
+  --k-pra: #b80f20; --k-pra-soft: #a30d1b; --k-evt: #5bd68c; --k-evt-soft: rgba(91,214,140,.15);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -50,14 +50,15 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .barra { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mes-nav { display: flex; align-items: center; gap: 6px; }
 .mes-nav button.seta { width: 40px; height: 40px; padding: 0; font-size: 1.2rem; display: grid; place-items: center; }
-.mes-nome { font-family: var(--f-display); font-weight: 600; font-size: 1.25rem; min-width: 210px; text-align: center; text-transform: capitalize; }
+.mes-nome { font-family: var(--f-display); font-weight: 600; font-size: 1.25rem; min-width: 210px; text-align: center; }
 .legenda { display: flex; gap: 14px; flex-wrap: wrap; margin-left: auto; font-size: 0.85rem; color: var(--muted); }
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
 .k-cust { --k: var(--k-cust); --ks: var(--k-cust-soft); }
 .k-cob { --k: var(--k-cob); --ks: var(--k-cob-soft); }
 .k-evt { --k: var(--k-evt); --ks: var(--k-evt-soft); }
-.dot.k-cust, .dot.k-cob, .dot.k-evt { background: var(--k); }
+.k-pra { --k: var(--k-pra); --ks: var(--k-pra-soft); } .chip.k-pra { color: #fff; font-weight: 600; } .chip.k-pra .dot { background: #fff; } .item.k-pra .tipo { background: var(--k); color: #fff; padding: 2px 8px; border-radius: 6px; } .chip.feito, .item.feito h3 { opacity: .55; text-decoration: line-through; }
+.dot.k-pra, .dot.k-cust, .dot.k-cob, .dot.k-evt { background: var(--k); }
 
 .corpo { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 @media (max-width: 1000px) { .corpo { grid-template-columns: minmax(0, 1fr); } }
@@ -83,7 +84,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 /* Day panel */
 .painel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
 .painel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.painel-head h2 { font-size: 1.15rem; text-transform: capitalize; }
+.painel-head h2 { font-size: 1.15rem; }
 .itens { display: flex; flex-direction: column; gap: 10px; }
 .item { border: 1px solid var(--line); border-left: 4px solid var(--k); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
 .item-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
@@ -130,8 +131,10 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
   .painel { position: static; padding: 14px; }
   #btn-novo-topo { display: none; }
 }
+#mes-nome::first-letter, #dia-titulo::first-letter { text-transform: uppercase; } #mes-nome { display: block; }
 </style>
-<link rel="stylesheet" href="../tema.css">
+<link rel="stylesheet" href="../tema.css?v=10">
+<script src="../acesso.js?v=10"></script>
 <script>
 (function () {
   var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
@@ -140,11 +143,12 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
   window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
 })();
 </script>
+<link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div><h1>Agenda do Escritório</h1><div class="sub">Custódias, vencimentos e compromissos da equipe.</div></div>
+    <div><h1>Agenda do Escritório</h1><div class="sub">Custódias, prazos, vencimentos e compromissos da equipe.</div></div>
     <button class="primary" id="btn-novo-topo" type="button">+ Novo compromisso</button>
   </header>
 
@@ -160,6 +164,7 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
     <div class="legenda">
       <span><i class="dot k-cust"></i>Custódias</span>
       <span><i class="dot k-cob"></i>Vencimentos de cobranças</span>
+      <span><i class="dot k-pra"></i>Prazos</span>
       <span><i class="dot k-evt"></i>Compromissos</span>
     </div>
   </div>
@@ -212,8 +217,6 @@ const auth = getAuth(fbApp);
 const fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const colComp = collection(fs, "compromissos");
 
-// People in charge (same as Custódias): can edit and delete every appointment. Everyone else only their own.
-const RESPONSAVEIS = ["gabrielvzavatto10@gmail.com", "rafael.grubert.souza@gmail.com", "lucastiktokad@gmail.com"];
 
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
@@ -229,10 +232,10 @@ function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; c
 let usuario = null;
 const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const primeiroNome = (u) => ((u && (u.displayName || u.email)) || "").split(" ")[0];
-const souResponsavel = () => !!usuario && RESPONSAVEIS.some((r) => mesmoEmail(usuario.email, r));
-const podeAlterar = (e) => !!usuario && (souResponsavel() || mesmoEmail(e.criadoPor, usuario.email));
+// Set on the Equipe page: who may change what others added. Everyone else only their own.
+const podeAlterar = (e) => !!usuario && window.Acesso.mexe && (window.Acesso.tudo || mesmoEmail(e.criadoPor, usuario.email));
 
-let custodias = [], cobrancas = [], compromissos = [];
+let custodias = [], cobrancas = [], compromissos = [], prazos = [];
 let mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1); let selecionado = hojeIso();
 
 // Everything shown on the calendar, in one shape.
@@ -241,7 +244,8 @@ function itensDoDia(dia) {
   custodias.filter((c) => c.audienciaMarcada && c.dataAudiencia === dia).forEach((c) => out.push({ tipo: "cust", hora: c.horaAudiencia || "", titulo: c.autuado, c }));
   cobrancas.filter((p) => p.venc === dia).forEach((p) => out.push({ tipo: "cob", hora: "", titulo: p.cliente, p }));
   compromissos.filter((e) => e.dia === dia).forEach((e) => out.push({ tipo: "evt", hora: e.hora || "", titulo: e.titulo, e }));
-  return out.sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99"));
+  prazos.filter((p) => p.dia === dia).forEach((p) => out.push({ tipo: "pra", hora: "", titulo: "Prazo", p, feito: !!p.cumprido }));
+  return out.sort((a, b) => (b.tipo === "pra") - (a.tipo === "pra") || (a.hora || "99").localeCompare(b.hora || "99"));
 }
 
 // ---------- calendar ----------
@@ -260,7 +264,7 @@ function renderMes() {
     b.setAttribute("aria-label", d.getDate() + " de " + MESES[d.getMonth()] + (itens.length ? ", " + itens.length + (itens.length === 1 ? " item" : " itens") : ""));
     b.appendChild(el("span", "n", String(d.getDate())));
     itens.slice(0, 3).forEach((it) => {
-      const c = el("span", "chip k-" + it.tipo);
+      const c = el("span", "chip k-" + it.tipo + (it.feito ? " feito" : ""));
       if (it.hora) c.appendChild(el("b", null, it.hora));
       else c.appendChild(el("i", "dot k-" + it.tipo));
       c.appendChild(el("span", null, it.tipo === "cob" ? "Venc. " + it.titulo : it.titulo));
@@ -316,8 +320,15 @@ function cartao(it) {
     const pg = pagamentoCust(c); if (pg) { const w = el("div"); w.appendChild(el("span", "pill " + pg[0], pg[1])); card.appendChild(w); }
     if (c.recado) card.appendChild(el("div", "nota", c.recado));
     const f = el("div", "item-foot"); f.appendChild(el("span", null, "Vem das Custódias"));
-    const a = el("div", "acoes"); const bo = el("button", "small", "Abrir custódia"); bo.type = "button"; bo.addEventListener("click", () => abrirCustodia(c.id));
+    const a = el("div", "acoes"); const bo = el("button", "small", "Abrir custódia"); bo.hidden = !window.Acesso.nivel("custodias"); bo.type = "button"; bo.addEventListener("click", () => abrirCustodia(c.id));
     a.appendChild(bo); f.appendChild(a); card.appendChild(f);
+  } else if (it.tipo === "pra") {
+    const p = it.p; if (it.feito) card.classList.add("feito");
+    t.append(el("span", "tipo", "Prazo"), el("h3", null, p.cliente || "Prazo"));
+    const st = p.cumprido ? ["ok", "Cumprido"] : p.dia < hojeIso() ? ["bad", "Atrasado"] : p.dia === hojeIso() ? ["bad", "Último dia"] : ["warn", "Em aberto"];
+    top.append(t, el("span", "pill " + st[0], st[1])); card.append(top, kv([["O que fazer", p.titulo], ["Quem vai fazer", p.responsavel], ["Processo", p.processo]])); const np = [...card.querySelectorAll("dd")].pop(); if (p.processo && p.processo.length < 27) { np.style.whiteSpace = "nowrap"; np.style.fontSize = ".84rem"; }
+    if (p.obs) card.appendChild(el("div", "nota", p.obs));
+    const f = el("div", "item-foot"); f.appendChild(el("span", null, "Vem dos Prazos")); if (window.Acesso.nivel("prazos")) { const a = el("div", "acoes"), bo = el("button", "small", "Abrir prazo"); bo.type = "button"; bo.addEventListener("click", () => { try { localStorage.setItem("prazos-abrir", p.id); } catch (e) {} window.parent.location.hash = "prazos"; }); a.appendChild(bo); f.appendChild(a); } card.appendChild(f);
   } else if (it.tipo === "cob") {
     const p = it.p;
     t.append(el("span", "tipo", "Vencimento de cobrança"), el("h3", null, p.cliente));
@@ -341,7 +352,7 @@ function cartao(it) {
       const bx = el("button", "small danger", "Excluir"); bx.type = "button"; bx.addEventListener("click", () => excluir(e));
       a.append(be, bx); f.appendChild(a);
     } else {
-      const av = el("div", "item-foot"); av.appendChild(trava("Só quem adicionou (" + (e.criadoPorNome || e.criadoPor) + ") e os responsáveis podem editar ou excluir."));
+      const av = el("div", "item-foot"); av.appendChild(trava("Só quem adicionou (" + (e.criadoPorNome || e.criadoPor) + ") ou quem cuida da equipe pode editar ou excluir."));
       card.appendChild(av);
     }
   }
@@ -421,15 +432,16 @@ function iniciar() {
     cobrancas = s.docs.flatMap((d) => { const x = d.data(); return (x.itens || []).map((p) => Object.assign({ uid: d.id, dono: x.dono || "outra pessoa" }, p)); });
     render();
   }, () => {}));
+  unsubs.push(onSnapshot(collection(fs, "prazos"), (s) => { prazos = s.docs.map((d) => Object.assign({ id: d.id }, d.data())); render(); }, () => {}));
   // keep my own due dates up to date for the others
-  unsubs.push(onSnapshot(collection(fs, "users", usuario.uid, "contratos"), { includeMetadataChanges: true }, (s) => {
+  if (window.Acesso.nivel("cobrancas")) unsubs.push(onSnapshot(collection(fs, "users", usuario.uid, "contratos"), { includeMetadataChanges: true }, (s) => {
     if (!s.metadata.fromCache) espelharCobrancas(fs, usuario, s.docs.map((d) => d.data()));
   }, () => {}));
 }
 onAuthStateChanged(auth, (user) => {
   usuario = user;
   unsubs.forEach((u) => u()); unsubs = [];
-  custodias = []; cobrancas = []; compromissos = [];
+  custodias = []; cobrancas = []; compromissos = []; prazos = [];
   if (user) iniciar(); else aviso("Entre no site do escritório para ver a agenda.");
   render();
 });

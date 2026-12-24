@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html class="t-cobrancas" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,7 +11,8 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>html{color-scheme:light}body{margin:0;font:14px/1.4 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-<link rel="stylesheet" href="../tema.css">
+<link rel="stylesheet" href="../tema.css?v=10">
+<script src="../acesso.js?v=10"></script>
 <script>
 // Test office system: shared light/dark choice (dark by default) and "inside the menu" flag.
 (function () {
@@ -23,7 +24,7 @@
 </script>
 <title>Cobranças do Escritório</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: alert band for today on top, KPI strip, then two columns (agenda | contratos) that stack on phones. */
 :root {
@@ -228,6 +229,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
   .row .right button:only-of-type { grid-column: 1 / -1; }
 }
 </style>
+<link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 

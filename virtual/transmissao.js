@@ -128,12 +128,12 @@ const assistindo = () => t ? [...t.pares.values()].filter((pc) => pc && pc.conne
 function montarBarra() {
   barra = document.createElement("div"); barra.id = "barra-transmissao"; barra.setAttribute("role", "region"); barra.setAttribute("aria-label", "Transmissão da audiência");
   barra.innerHTML = `<style>
-#barra-transmissao { position: fixed; right: 12px; bottom: 8px; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: #1b2030; border: 1px solid #3a4360; color: #eef1f8; font: 500 14px/1.3 "IBM Plex Sans", system-ui, sans-serif; box-shadow: 0 14px 30px -14px rgba(0,0,0,.7); }
+#barra-transmissao { position: fixed; right: 12px; bottom: 8px; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: #1c1c1c; border: 1px solid #3a3a3a; color: #ededed; font: 500 14px/1.3 "IBM Plex Sans", system-ui, sans-serif; box-shadow: 0 14px 30px -14px rgba(0,0,0,.7); }
 @media (max-width: 900px) { #barra-transmissao { left: 12px; flex-wrap: wrap; } }
 #barra-transmissao i { width: 10px; height: 10px; border-radius: 50%; background: #ff4d4d; flex: none; }
-#barra-transmissao button { font: inherit; padding: 8px 12px; border-radius: 9px; border: 1px solid #465070; background: #2a3146; color: #eef1f8; cursor: pointer; }
+#barra-transmissao button { font: inherit; padding: 8px 12px; border-radius: 9px; border: 1px solid #404040; background: #2a2a2a; color: #ededed; cursor: pointer; }
 #barra-transmissao button.parar { background: #b3261e; border-color: #b3261e; font-weight: 600; }
-#barra-transmissao :focus-visible { outline: 2px solid #e3c35a; outline-offset: 2px; }
+#barra-transmissao :focus-visible { outline: 2px solid #3fae7e; outline-offset: 2px; }
 .app { height: calc(100% - var(--vaga-transmissao, 0px)); }
 #quadro { box-sizing: border-box; max-height: calc(100vh - var(--vaga-transmissao, 0px)); max-height: calc(100dvh - var(--vaga-transmissao, 0px)); }
 </style><i></i><span class="txt" role="status"></span><button type="button" class="mic"></button><button type="button" class="gravar"></button><button type="button" class="parar">Parar transmissão</button>`;

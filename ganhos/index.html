@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html class="t-ganhos" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: month switcher → headline money tiles → counts → earnings by type → daily chart → months history (chart + table) → days list. Entry form opens as a sheet. */
 :root {
@@ -153,7 +153,8 @@ legend { font-weight: 600; font-size: .9rem; padding: 0 4px; }
   dialog#dlg-dia .actions button { flex: 1 1 0; padding: 12px 8px; }
 }
 </style>
-<link rel="stylesheet" href="../tema.css">
+<link rel="stylesheet" href="../tema.css?v=10">
+<script src="../acesso.js?v=10"></script>
 <script>
 // Test office system: shared light/dark choice (dark by default) and "inside the menu" flag.
 (function () {
@@ -163,6 +164,7 @@ legend { font-weight: 600; font-size: .9rem; padding: 0 4px; }
   window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
 })();
 </script>
+<link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 

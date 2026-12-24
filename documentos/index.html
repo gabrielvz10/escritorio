@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html class="t-documentos" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: state tabs on top; list of models; choosing one opens a full sheet: form on the left, live preview on the right (stacked on phones). */
 :root {
@@ -136,7 +136,8 @@ textarea { resize: vertical; min-height: 70px; }
   .acoes-in button { flex: 1 1 0; }
 }
 </style>
-<link rel="stylesheet" href="../tema.css">
+<link rel="stylesheet" href="../tema.css?v=10">
+<script src="../acesso.js?v=10"></script>
 <script>
 // Test office system: shared light/dark choice (dark by default) and "inside the menu" flag.
 (function () {
@@ -146,6 +147,7 @@ textarea { resize: vertical; min-height: 70px; }
   window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
 })();
 </script>
+<link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 
@@ -746,7 +748,7 @@ onAuthStateChanged(auth, (user) => {
   if (user) {
     $("login").hidden = true; $("app").hidden = false;
     $("user-email").textContent = user.email;
-    $("btn-modelos").hidden = false;
+    $("btn-modelos").hidden = !window.Acesso.tudo;
     verDisponiveis();
   } else {
     fecharModelo(); $("app").hidden = true; $("login").hidden = false;

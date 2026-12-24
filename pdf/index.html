@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="pt-BR">
+<html class="t-pdf" lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gerar PDF</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* One column: add files (paste, drop, pick), arrange the list, generate one PDF. Everything runs in the browser. */
 :root {
@@ -73,12 +73,13 @@ input { font: inherit; color: var(--ink); background: var(--surface); border: 1p
 .aviso { font-size: 0.82rem; color: var(--muted); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 50; max-width: calc(100vw - 32px); }
 </style>
-<link rel="stylesheet" href="../tema.css">
+<link rel="stylesheet" href="../tema.css?v=10">
 <style>
 :root[data-tema="escuro"] .pronto { background: rgba(91, 214, 140, 0.12); }
 :root[data-tema="escuro"] .pronto .ok { color: #5bd68c; }
 :root[data-tema="escuro"] .it .mini svg { color: #ff7676; }
 </style>
+<script src="../acesso.js?v=10"></script>
 <script>
 (function () {
   var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
@@ -88,6 +89,7 @@ input { font: inherit; color: var(--ink); background: var(--surface); border: 1p
 })();
 </script>
 <script src="pdf-lib.min.js"></script>
+<link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 <div class="wrap">

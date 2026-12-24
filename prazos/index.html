@@ -1,0 +1,220 @@
+<!doctype html>
+<html class="t-prazos" lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prazos do Escritório</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: four numbers, then the deadlines in groups, most urgent first. The day count is the biggest thing in each row. */
+:root { --f-display: "Sora", "Segoe UI", system-ui, sans-serif; --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; }
+h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; min-height: 40px; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+button.danger { color: var(--bad); }
+input, select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; min-height: 42px; }
+textarea { resize: vertical; min-height: 76px; }
+.wrap { margin: 0 auto; padding: 22px max(16px, env(safe-area-inset-left, 0px)) 96px; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sub { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.tab { flex: 1 1 0; border: 0; background: transparent; padding: 10px 12px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.stat .v { font-size: 1.45rem; font-variant-numeric: tabular-nums; } .stat.bad .v { color: var(--bad); } .stat.warn .v { color: var(--warn); }
+.filtros { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 10px; }
+.grupo { display: flex; flex-direction: column; gap: 10px; } .grupo + .grupo { margin-top: 12px; }
+.grupo h2 { font-size: 1.05rem; display: flex; align-items: baseline; gap: 8px; } .grupo h2 span { font: 500 .9rem var(--f-body); color: var(--muted); }
+#lista { display: flex; flex-direction: column; gap: 10px; }
+.prazo { --k: var(--muted); --ks: var(--bg); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; }
+.prazo.bad { --k: var(--bad); --ks: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.prazo.warn { --k: var(--warn); --ks: var(--warn-soft); } .prazo.ok { --k: var(--ok); --ks: var(--ok-soft); }
+.quando { background: var(--ks); color: var(--k); border-radius: 10px; min-height: 76px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: .82rem; font-weight: 600; line-height: 1.2; }
+.quando b { font: 700 1.75rem/1.05 var(--f-display); font-variant-numeric: tabular-nums; } .quando b.txt { font-size: 1.15rem; line-height: 1.3; }
+.quando svg { width: 26px; height: 26px; margin-bottom: 2px; }
+.prazo h3 { font-size: 1.04rem; overflow-wrap: anywhere; } .cliente { font-weight: 500; overflow-wrap: anywhere; }
+.info { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--muted); font-size: .9rem; margin-top: 4px; } .info b { color: var(--ink); font-weight: 500; } .info .num { white-space: nowrap; }
+.nota { font-size: .9rem; color: var(--muted); margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acoes { display: flex; gap: 8px; } .acoes .cumprir { font-weight: 600; } .prazo:is(.bad, .warn) .cumprir { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.vazio { border: 1px dashed var(--line); border-radius: 14px; padding: 36px 18px; text-align: center; color: var(--muted); display: grid; gap: 6px; justify-items: center; } .vazio b { color: var(--ink); font-family: var(--f-display); } .vazio button { margin-top: 8px; }
+.aviso { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 14px; color: var(--muted); }
+dialog { border: 1px solid var(--line); border-radius: 16px; padding: 0; background: var(--surface); color: var(--ink); width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+dialog::backdrop { background: rgba(8, 12, 22, .55); }
+.sheet { padding: 20px; display: flex; flex-direction: column; gap: 14px; } .sheet h2 { font-size: 1.2rem; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .field label { font-size: .88rem; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.confere { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 10px 12px; font-weight: 500; }
+.sheet-acoes { display: flex; gap: 8px; justify-content: flex-end; } .sheet-acoes .danger { margin-right: auto; }
+.erro { color: var(--bad); font-size: .92rem; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; z-index: 50; width: max-content; max-width: calc(100vw - 32px); display: flex; gap: 14px; align-items: center; }
+.toast button { background: transparent; border: 0; color: inherit; font-weight: 700; text-decoration: underline; padding: 4px; }
+#fab { display: none; }
+@media (max-width: 760px) {
+  .wrap { padding-top: 16px; } #btn-novo-topo { display: none; }
+  html:not([data-so-ver]) #fab { display: block; position: fixed; z-index: 15; right: 16px; bottom: 16px; border-radius: 999px; padding: 13px 20px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+  .stats { grid-template-columns: 1fr 1fr; } .filtros { grid-template-columns: minmax(0, 1fr); }
+  .prazo { grid-template-columns: 84px minmax(0, 1fr); gap: 12px 14px; align-items: start; } .quando { min-height: 72px; } .quando b.txt { font-size: 1.02rem; }
+  .info { flex-direction: column; } .prazo .acoes { grid-column: 1 / -1; } .prazo .acoes button { flex: 1 1 0; min-height: 44px; } .prazo .acoes .cumprir { flex-grow: 2; }
+  .sheet-acoes { flex-wrap: wrap; } .sheet-acoes button { flex: 1 1 40%; min-height: 46px; } .sheet-acoes .danger { order: 3; flex-basis: 100%; margin: 0; } .toast { bottom: 84px; }
+}
+@media (max-width: 420px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<link rel="stylesheet" href="../tema.css?v=10">
+<script src="../acesso.js?v=10"></script>
+<script>
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t);
+  if (window.top !== window) document.documentElement.setAttribute("data-embutido", "");
+  window.addEventListener("storage", function (e) { if (e.key === "escritorio-tema" && e.newValue) document.documentElement.setAttribute("data-tema", e.newValue); });
+})();
+</script>
+<link rel="stylesheet" href="../visual.css?v=10">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Prazos do Escritório</h1><div class="sub" id="sub-hoje"></div></div>
+    <button class="primary" id="btn-novo-topo" type="button">+ Novo prazo</button>
+  </header>
+  <div class="aviso" id="aviso" role="status" hidden></div>
+  <div class="tabs" role="tablist"><button class="tab" role="tab" type="button" id="tab-aberto" aria-selected="true">Em aberto</button><button class="tab" role="tab" type="button" id="tab-cumprido" aria-selected="false">Cumpridos</button></div>
+  <div class="stats" id="stats"></div>
+  <div class="filtros"><input type="search" id="busca" placeholder="Buscar cliente, processo ou o que fazer" aria-label="Buscar prazo"><select id="quem" aria-label="Responsável"></select></div>
+  <div id="lista"></div>
+</div>
+<button class="primary" id="fab" type="button">+ Novo prazo</button>
+
+<dialog id="dlg" aria-labelledby="form-titulo">
+  <form class="sheet" id="form" novalidate>
+    <h2 id="form-titulo"></h2>
+    <div class="field"><label for="f-titulo">O que precisa fazer</label><input id="f-titulo" list="tipos" autocomplete="off" placeholder="Ex.: Resposta à acusação"></div>
+    <datalist id="tipos"><option>Resposta à acusação</option><option>Alegações finais</option><option>Apelação</option><option>Razões da apelação</option><option>Contrarrazões</option><option>Recurso em sentido estrito</option><option>Embargos de declaração</option><option>Habeas corpus</option><option>Juntar documentos</option></datalist>
+    <div class="field"><label for="f-dia">Último dia do prazo</label><input id="f-dia" type="date"></div>
+    <div class="confere" id="f-confere" hidden></div>
+    <div class="grid2">
+      <div class="field"><label for="f-cliente">Cliente</label><input id="f-cliente" autocomplete="off"></div>
+      <div class="field"><label for="f-quem">Quem vai fazer</label><select id="f-quem"></select></div>
+    </div>
+    <div class="field"><label for="f-processo">Número do processo (se tiver)</label><input id="f-processo" autocomplete="off" inputmode="numeric"></div>
+    <div class="field"><label for="f-obs">Observação (se tiver)</label><textarea id="f-obs"></textarea></div>
+    <div class="erro" id="form-erro" role="alert" hidden></div>
+    <div class="sheet-acoes"><button type="button" class="danger" id="btn-excluir" hidden>Excluir</button><button type="button" id="btn-cancelar">Cancelar</button><button class="primary" type="submit">Salvar prazo</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const fb = initializeApp({
+  apiKey: "AIzaSyD5IJUcFz9DqfY6tz_EyNwERFZPsm-uDSc",
+  authDomain: "escritorio-f20fa.firebaseapp.com",
+  projectId: "escritorio-f20fa",
+  storageBucket: "escritorio-f20fa.firebasestorage.app",
+  messagingSenderId: "521776994949",
+  appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
+}), auth = getAuth(fb), col = collection(initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }), "prazos");
+
+// prazos/{id}: { titulo, dia, cliente, processo, responsavel, obs, criadoPor, criadoEm, cumprido: "" | ISO moment, cumpridoPor }
+// The last day is always what the person typed: nothing here works out a legal deadline.
+const $ = (id) => document.getElementById(id), pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()), hoje = () => iso(new Date());
+const MESES = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(" "), SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const faltam = (dia) => Math.round((new Date(dia + "T12:00") - new Date(hoje() + "T12:00")) / 864e5);
+const porExtenso = (dia) => { const d = new Date(dia + "T12:00"); return SEMANA[d.getDay()] + ", " + d.getDate() + " de " + MESES[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " de " + d.getFullYear() : ""); };
+const quantos = (n, um, varios) => n + " " + (n === 1 ? um : varios), limpo = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function el(tag, cls, ...f) { const e = document.createElement(tag); if (cls) e.className = cls; f.flat().forEach((x) => x != null && x !== false && e.append(x)); return e; }
+const botao = (t, cls, f) => { const b = el("button", cls, t); b.type = "button"; b.addEventListener("click", f); return b; };
+let tT; function toast(m, desfazer) { const t = $("toast"); t.replaceChildren(m); if (desfazer) t.append(botao("Desfazer", "", () => { t.hidden = true; desfazer(); })); t.hidden = false; clearTimeout(tT); tT = setTimeout(() => (t.hidden = true), desfazer ? 7000 : 3500); }
+const falhou = (e) => toast(e && e.code === "permission-denied" ? "Você pode ver, mas não mudar os prazos." : "Não consegui salvar. Verifique a internet e tente de novo.");
+
+let prazos = [], aba = "aberto", chegou = false;
+const mexe = window.Acesso.mexe;
+const CERTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.500 19.500 7"/></svg>';
+
+function situacao(p) {
+  if (p.cumprido) return { cor: "ok", b: "", t: "Cumprido" };
+  const n = faltam(p.dia);
+  if (n < 0) return { cor: "bad", b: String(-n), t: n === -1 ? "dia de atraso" : "dias de atraso" };
+  if (n === 0) return { cor: "bad", b: "Hoje", t: "último dia" };
+  if (n === 1) return { cor: "warn", b: "Amanhã", t: "último dia" };
+  return { cor: n <= 7 ? "warn" : "", b: String(n), t: "dias" };
+}
+function cartao(p) {
+  const s = situacao(p), q = el("div", "quando"); q.innerHTML = p.cumprido ? CERTO : ""; if (s.b) q.append(el("b", /\d/.test(s.b) ? "" : "txt", s.b)); q.append(el("span", "", s.t));
+  const inf = (r, v, c) => v && el("span", "", r + " ", el("b", c || "", v)), meio = el("div", "", el("h3", "", p.titulo), p.cliente && el("div", "cliente", p.cliente),
+    el("div", "info", inf("Último dia:", porExtenso(p.dia)), inf("Quem vai fazer:", p.responsavel), inf("Processo:", p.processo, "num"), p.cumprido && inf("Cumprido por", p.cumpridoPor + ", em " + new Date(p.cumprido).toLocaleDateString("pt-BR"))), p.obs && el("div", "nota", p.obs));
+  const c = el("article", "prazo " + s.cor, q, meio); c.id = "p-" + p.id;
+  if (mexe) c.append(el("div", "acoes", p.cumprido ? botao("Voltar para em aberto", "", () => cumprir(p, false)) : [botao("Editar", "", () => abrirForm(p)), botao("Marcar cumprido", "cumprir", () => cumprir(p, true))]));
+  return c;
+}
+function render() {
+  const h = hoje(), ab = prazos.filter((p) => !p.cumprido), n = (f) => ab.filter((p) => f(faltam(p.dia))).length, d = new Date(h + "T12:00"), sub = porExtenso(h);
+  $("sub-hoje").textContent = sub[0].toUpperCase() + sub.slice(1) + " de " + d.getFullYear();
+  const at = n((x) => x < 0), hj = n((x) => x === 0);
+  $("stats").replaceChildren(...[["Atrasados", at, at && "bad"], ["Último dia hoje", hj, hj && "bad"], ["Próximos 7 dias", n((x) => x > 0 && x <= 7), "warn"], ["Cumpridos no mês", prazos.filter((p) => p.cumprido && iso(new Date(p.cumprido)).slice(0, 7) === h.slice(0, 7)).length, ""]].map(([t, v, c]) => el("div", "stat " + (v && c || ""), el("span", "label", t), el("span", "v", String(v)))));
+  const sel = $("quem"), v0 = sel.value, pessoas = [...new Set([...window.Acesso.equipe, ...prazos.map((p) => p.responsavel).filter(Boolean)])]; sel.replaceChildren(new Option("Toda a equipe", ""), ...pessoas.map((x) => new Option(x, x))); sel.value = pessoas.includes(v0) ? v0 : "";
+  const b = limpo($("busca").value.trim()), l = prazos.filter((p) => !!p.cumprido === (aba === "cumprido") && (!sel.value || p.responsavel === sel.value) && (!b || limpo([p.titulo, p.cliente, p.processo, p.obs].join(" ")).includes(b)));
+  $("tab-aberto").setAttribute("aria-selected", aba === "aberto"); $("tab-cumprido").setAttribute("aria-selected", aba === "cumprido");
+  const box = $("lista"); if (!chegou) return box.replaceChildren();
+  if (!l.length) { const filtro = b || sel.value, z = el("div", "vazio", el("b", "", filtro ? "Nenhum prazo encontrado" : aba === "cumprido" ? "Nenhum prazo cumprido ainda" : "Nenhum prazo em aberto"), filtro ? "Mude a busca ou a pessoa escolhida." : aba === "cumprido" ? "O prazo aparece aqui quando alguém marca como cumprido." : "Coloque o último dia e quem vai fazer."); if (!filtro && aba === "aberto" && mexe) z.append(botao("Adicionar prazo", "primary", () => abrirForm())); return box.replaceChildren(z); }
+  if (aba === "cumprido") return box.replaceChildren(...l.sort((x, y) => y.cumprido.localeCompare(x.cumprido)).map(cartao));
+  l.sort((x, y) => x.dia.localeCompare(y.dia) || x.titulo.localeCompare(y.titulo));
+  box.replaceChildren(...[["Atrasados", (x) => x < 0], ["Hoje", (x) => x === 0], ["Próximos 7 dias", (x) => x > 0 && x <= 7], ["Depois", (x) => x > 7]].map(([t, f]) => { const g = l.filter((p) => f(faltam(p.dia))); return g.length && el("section", "grupo", el("h2", "", t, el("span", "", quantos(g.length, "prazo", "prazos"))), g.map(cartao)); }).filter(Boolean));
+}
+async function cumprir(p, sim) {
+  try { await updateDoc(doc(col, p.id), { cumprido: sim ? new Date().toISOString() : "", cumpridoPor: sim ? window.Acesso.nome : "" }); toast(sim ? "Prazo cumprido." : "O prazo voltou para em aberto.", sim ? () => cumprir(p, false) : null); } catch (e) { falhou(e); }
+}
+
+// ---------- add and change ----------
+let editando = null, lembrado = "";
+function confere() { const d = $("f-dia").value, c = $("f-confere"); c.hidden = !d || d.length !== 10 || Number(d.slice(0, 4)) < 2000; if (c.hidden) return; const n = faltam(d), t = porExtenso(d); c.textContent = t[0].toUpperCase() + t.slice(1) + ". " + (n < 0 ? "Esse dia já passou." : n === 0 ? "É hoje." : n === 1 ? "É amanhã." : "Faltam " + n + " dias."); }
+function abrirForm(p) {
+  editando = p || null; $("form-titulo").textContent = p ? "Editar prazo" : "Novo prazo"; $("btn-excluir").hidden = !p; $("btn-excluir").textContent = "Excluir"; delete $("btn-excluir").dataset.certeza; $("form-erro").hidden = true;
+  const l = [...new Set([...window.Acesso.equipe, p && p.responsavel].filter(Boolean))]; $("f-quem").replaceChildren(new Option("Escolha", ""), ...l.map((x) => new Option(x, x)));
+  for (const [i, k] of [["f-titulo", "titulo"], ["f-dia", "dia"], ["f-cliente", "cliente"], ["f-quem", "responsavel"], ["f-processo", "processo"], ["f-obs", "obs"]]) $(i).value = (p && p[k]) || "";
+  confere(); $("dlg").showModal(); if (!p) $("f-titulo").focus();
+}
+$("f-dia").addEventListener("input", confere);
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); const v = (i) => $(i).value.trim(), erro = (m, i) => { $("form-erro").textContent = m; $("form-erro").hidden = false; if (i) $(i).focus(); };
+  if (!v("f-titulo")) return erro("Escreva o que precisa fazer.", "f-titulo");
+  if (!v("f-dia")) return erro("Escolha o último dia do prazo.", "f-dia");
+  if (v("f-dia") < hoje() && !(editando && editando.dia === v("f-dia"))) return erro("Esse dia já passou. Confira a data.", "f-dia");
+  if (!v("f-cliente")) return erro("Escreva o nome do cliente.", "f-cliente");
+  if (!v("f-quem")) return erro("Escolha quem vai fazer.", "f-quem");
+  const d = { titulo: v("f-titulo"), dia: v("f-dia"), cliente: v("f-cliente"), responsavel: v("f-quem"), processo: v("f-processo"), obs: v("f-obs") };
+  try { if (editando) await updateDoc(doc(col, editando.id), d); else await setDoc(doc(col), { ...d, cumprido: "", cumpridoPor: "", criadoPor: window.Acesso.nome, criadoEm: new Date().toISOString() }); } catch (e) { return erro("Não consegui salvar. Verifique a internet e tente de novo."); }
+  $("dlg").close(); toast(editando ? "Prazo alterado." : "Prazo adicionado."); if (!editando && aba !== "aberto") { aba = "aberto"; render(); }
+});
+$("btn-excluir").addEventListener("click", async (e) => { const b = e.currentTarget; if (!b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = "Sim, excluir este prazo"; return; } try { await deleteDoc(doc(col, editando.id)); $("dlg").close(); toast("Prazo excluído."); } catch (x) { falhou(x); } });
+$("btn-cancelar").addEventListener("click", () => $("dlg").close());
+["btn-novo-topo", "fab"].forEach((i) => $(i).addEventListener("click", () => abrirForm()));
+$("tab-aberto").addEventListener("click", () => { aba = "aberto"; render(); }); $("tab-cumprido").addEventListener("click", () => { aba = "cumprido"; render(); });
+$("busca").addEventListener("input", render); $("quem").addEventListener("change", render);
+
+// ---------- data ----------
+let soltar = null; const aviso = (t) => { $("aviso").textContent = t; $("aviso").hidden = !t; };
+onAuthStateChanged(auth, (u) => {
+  if (soltar) soltar(); soltar = null; if (!u) return;
+  soltar = onSnapshot(col, (s) => {
+    prazos = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => p.titulo && p.dia); chegou = true; aviso(""); render();
+    let abrir = null; try { abrir = localStorage.getItem("prazos-abrir"); localStorage.removeItem("prazos-abrir"); } catch (e) {} // coming from the Agenda
+    const p = abrir && prazos.find((x) => x.id === abrir); if (p) { aba = p.cumprido ? "cumprido" : "aberto"; render(); const c = $("p-" + p.id); if (c) { c.scrollIntoView({ block: "center" }); c.style.outline = "2px solid var(--accent)"; setTimeout(() => (c.style.outline = ""), 2500); } }
+  }, (e) => aviso(e.code === "permission-denied" ? "Você ainda não tem acesso aos prazos. Peça para quem administra o escritório." : "A conexão com os dados caiu. Recarregue a página."));
+});
+let dia = hoje(); setInterval(() => { if (hoje() !== dia) { dia = hoje(); render(); } }, 60000);
+render();
+</script>
+</body>
+</html>
