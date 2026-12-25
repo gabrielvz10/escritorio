@@ -139,3 +139,4 @@ html { font-synthesis: none; }
 /* symbol and name in the middle of the menu */
 .side .marca { align-items: center; text-align: center; padding: 8px 8px 10px; } .side .marca img { width: 112px; }
 .codigo { font-size: 44px; font-weight: 700; letter-spacing: .1em; text-align: center; font-variant-numeric: tabular-nums; padding: 14px 0; border-radius: 12px; background: var(--bg); }
+.ja-criado { justify-content: space-between; align-items: center; } .miolo > form.pilha { padding: 0; }

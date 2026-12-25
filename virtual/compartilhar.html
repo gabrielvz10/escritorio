@@ -51,7 +51,7 @@ const fb = initializeApp({
 const $ = (id) => document.getElementById(id), T = () => window.top.escritorioTransmissao, daqui = !!(window.top.navigator.mediaDevices && window.top.navigator.mediaDevices.getDisplayMedia);
 let vivo = null, pronto = false, indo = false;
 // The broadcast lives in the outer page, so it goes on if this frame reloads.
-new Promise((ok, erro) => { if (T()) return ok(); const s = window.top.document.createElement("script"); s.type = "module"; s.src = new URL("./transmissao.js?v=11", import.meta.url).href; s.onload = ok; s.onerror = erro; window.top.document.head.appendChild(s); }).then(() => { pronto = true; ver(); }, () => erro("Não consegui abrir a transmissão. Recarregue a página."));
+new Promise((ok, erro) => { if (T()) return ok(); const s = window.top.document.createElement("script"); s.type = "module"; s.src = new URL("./transmissao.js?v=12", import.meta.url).href; s.onload = ok; s.onerror = erro; window.top.document.head.appendChild(s); }).then(() => { pronto = true; ver(); }, () => erro("Não consegui abrir a transmissão. Recarregue a página."));
 const erro = (m) => { $("erro").textContent = m || ""; $("erro").hidden = !m; };
 function ver() {
   const minha = pronto && T().ativa(), outro = !minha && vivo && Date.now() - vivo.ativo < 150000 ? vivo.nome || "Outra pessoa" : "", v = $("video");

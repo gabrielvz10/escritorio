@@ -31,7 +31,7 @@ async function iniciar({ nome, pode, comMicrofone }) {
   if (temSom) som.createMediaStreamSource(new MediaStream(tela.getAudioTracks())).connect(saida);
   if (voz) som.createMediaStreamSource(voz).connect(ganhoVoz).connect(saida);
   som.resume().catch(() => {});
-  const eu = t = { uid, sessao: crypto.randomUUID(), pode: pode || null, tela, voz, som, ganhoVoz, fluxo: new MediaStream([video, ...saida.stream.getAudioTracks()]), pares: new Map(), micLigado: !!voz };
+  const eu = t = { uid, sessao: crypto.randomUUID(), pode: pode || null, tela, voz, som, ganhoVoz, fluxo: new MediaStream([video, ...saida.stream.getAudioTracks()]), pares: new Map(), codigos: new Map(), micLigado: !!voz };
   const ref = doc(fs, "escritorio-telao", "atual"), dados = { uid, nome, sessao: eu.sessao, pode: eu.pode, desde: Date.now() };
   try { await setDoc(ref, { ...dados, ativo: Date.now() }); } catch (e) { desligar(eu); throw e; }
   if (t !== eu) return null;
@@ -54,8 +54,8 @@ async function iniciar({ nome, pode, comMicrofone }) {
 async function atender(eu, id, pedido) {
   const ref = doc(fs, "escritorio-telao-sinais", id);
   const cliente = pedido.de === "cliente"; // came with a code instead of an account
-  if (cliente ? !eu.codigo || pedido.codigo !== eu.codigo : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
-  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); pc.cliente = cliente; eu.pares.set(id, pc);
+  if (cliente ? !eu.codigos.has(pedido.codigo) : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
+  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); pc.cliente = cliente; pc.nome = cliente ? eu.codigos.get(pedido.codigo).nome : ""; eu.pares.set(id, pc);
   pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") pc.close(); mostrar(); });
   try {
     await pc.setRemoteDescription({ type: "offer", sdp: pedido.oferta });
@@ -76,7 +76,7 @@ function desligar(eu) { // releases the screen and the microphone at once
   if (barra) { vaga.disconnect(); barra.remove(); barra = null; document.documentElement.style.removeProperty("--vaga-transmissao"); }
 }
 function parar() {
-  const eu = t; if (!eu) return; const ids = [...eu.pares.keys()]; desligar(eu); if (eu.codigo) apagarCodigo(eu.codigo);
+  const eu = t; if (!eu) return; const ids = [...eu.pares.keys()]; desligar(eu); [...eu.codigos.keys()].forEach(apagarCodigo);
   setDoc(doc(fs, "escritorio-telao", "atual"), { uid: eu.uid, nome: "", sessao: "", pode: null, desde: 0, ativo: 0 }).catch(() => {});
   ids.forEach((id) => deleteDoc(doc(fs, "escritorio-telao-sinais", id)).catch(() => {}));
 }
@@ -147,29 +147,26 @@ function montarBarra() {
 }
 function mostrar() {
   if (!barra || !t) return; const n = assistindo();
-  barra.querySelector(".txt").textContent = "Transmitindo no telão · " + (n === 0 ? "ninguém assistindo" : n === 1 ? "1 pessoa assistindo" : n + " pessoas assistindo") + (clientes() ? " (" + (clientes() === 1 ? "1 cliente" : clientes() + " clientes") + ")" : "");
+  barra.querySelector(".txt").textContent = "Transmitindo no telão · " + (n === 0 ? "ninguém assistindo" : n === 1 ? "1 pessoa assistindo" : n + " pessoas assistindo") + (clientes() ? " (" + (clientes() === 1 ? "cliente: " + ([...t.pares.values()].find((pc) => pc && pc.cliente && pc.connectionState === "connected").nome || "1") : clientes() + " clientes") + ")" : "");
   const m = barra.querySelector(".mic"); m.hidden = !t.voz; m.style.display = t.voz ? "" : "none"; m.textContent = t.micLigado ? "Desligar meu microfone" : "Ligar meu microfone";
   const g = barra.querySelector(".gravar"); g.style.display = formato() ? "" : "none"; g.textContent = t.gravacao ? "Parar gravação " + tempo(t.gravacao) : "Gravar";
 }
 
 // ---------- the client watches on the phone ----------
-// A six-digit code that only works for this broadcast and dies with it. The page the client opens is assistir.html.
-const GUARDADO = "escritorio-codigo";
-const apagarCodigo = (n) => deleteDoc(doc(fs, "codigos", n)).then(() => { if (localStorage.getItem(GUARDADO) === n) localStorage.removeItem(GUARDADO); }).catch(() => {});
-async function abrirCodigo() {
-  const eu = t; if (!eu || eu.criando) return;
-  if (!eu.codigo) {
-    eu.criando = true; const velho = localStorage.getItem(GUARDADO); if (velho) await apagarCodigo(velho); // the computer was turned off in the middle of the last one
-    let falha; for (let k = 0; k < 3 && !eu.codigo; k++) { // a number already in use is refused: try another
-      const n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
-      try { await setDoc(doc(fs, "codigos", n), { dono: eu.uid, sessao: eu.sessao, em: Date.now() }); eu.codigo = n; localStorage.setItem(GUARDADO, n); } catch (e) { falha = e; }
-    }
-    eu.criando = false;
-    if (!eu.codigo) { console.error(falha); window.escritorioRecado(falha && falha.code === "permission-denied" ? "Não consegui criar o código. Falta atualizar as regras do Firebase." : "Não consegui criar o código. Tente de novo.", 6000); return; }
-    if (t !== eu) { apagarCodigo(eu.codigo); return; }
+// One six-digit code for each person, with the name and the phone the office wrote (they go over the picture, and the
+// client can't change them). The codes only work for this broadcast and die with it. The page the client opens is assistir.html.
+const GUARDADO = "escritorio-codigo", guardados = () => (localStorage.getItem(GUARDADO) || "").split(",").filter(Boolean), guardar = (l) => (l.length ? localStorage.setItem(GUARDADO, l.join(",")) : localStorage.removeItem(GUARDADO));
+const apagarCodigo = (n) => deleteDoc(doc(fs, "codigos", n)).then(() => guardar(guardados().filter((x) => x !== n))).catch(() => {});
+async function criarCodigo(nome, telefone) {
+  const eu = t; if (!eu) return null;
+  if (!eu.codigos.size) await Promise.all(guardados().map(apagarCodigo)); // the computer was turned off in the middle of the last one
+  let falha; for (let k = 0; k < 5; k++) { // a number already in use is refused: try another
+    const n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), semNome = k > 2; // the last tries go without the name: Firebase rules not updated yet
+    try { await setDoc(doc(fs, "codigos", n), { dono: eu.uid, sessao: eu.sessao, em: Date.now(), ...(semNome ? {} : { cliente: nome, telefone }) }); guardar([...guardados(), n]); if (t !== eu) { apagarCodigo(n); return null; } eu.codigos.set(n, { nome, telefone, semNome }); return n; } catch (e) { falha = e; if (!e || e.code !== "permission-denied") break; }
   }
-  window.escritorioCodigo(eu.codigo);
+  throw falha;
 }
+const abrirCodigo = () => { if (t) window.escritorioCodigo({ lista: () => (t ? [...t.codigos].map(([n, p]) => ({ n, ...p })) : []), criar: criarCodigo }); };
 
 window.escritorioTransmissao = { iniciar, parar, abrirCodigo, ativa: () => !!t, imagem: () => (t ? t.tela.getVideoTracks()[0] : null),
   podeGravar: () => !!formato(), gravar, tempo, alternarGravacao, minhaGravacao: () => t && t.gravacao };

@@ -49,7 +49,7 @@ const FUNCOES = [
   ["assistente", "Assistente", { ...TODAS, raiox: 0, ganhos: 0 }],
   ["estagio", "Estagiário(a)", { ...TODAS, agenda: 1, custodias: 1, prazos: 1, pix: 0, cobrancas: 0, ganhos: 0 }],
 ];
-const VERSAO = "?v=16"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
+const VERSAO = "?v=17"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
 const alvoDe = (id) => (id === "audiencia" ? "virtual/compartilhar.html" : id + "/index.html") + VERSAO;
 const nivel = (p, f) => (!p ? 0 : p.papel === "dono" ? 2 : f === "audiencia" && nivel(p, "virtual") === 1 ? 1 : Number((p.pode || {})[f]) || 0);
 
@@ -243,9 +243,24 @@ setInterval(() => { if (eu && esc && hoje() !== dia) { dia = hoje(); pronto(); }
 // The page the client opens (a copy of assistir.html) lives at an address with the office's name, on Cloudflare Pages.
 const LINK_DO_CLIENTE = "https://rafaelgrubertadvocacia.pages.dev";
 window.escritorioRecado = recado;
-window.escritorioCodigo = (n) => {
-  const link = LINK_DO_CLIENTE + "/?c=" + n, t = "Para assistir à audiência, abra " + link + "\nCódigo: " + n;
-  const d = dialogo(el("div.miolo", el("h2", "Mostre a audiência para o cliente"), el("p", "O cliente abre o link no celular e só assiste. Ele não vê mais nada do escritório."),
-    el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba. Quem tiver o código consegue assistir."),
-    el("div.acoes", el("button.prim", { onclick: () => copiar(t, "Link e código copiados.") }, "Copiar link e código"), el("a.bt", { href: "https://wa.me/?text=" + encodeURIComponent(t), target: "_blank", rel: "noopener" }, "Mandar no WhatsApp"), el("button", { onclick: () => d.close() }, "Fechar"))));
+const foneOk = (t) => { const n = (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return n.length === 10 || n.length === 11; };
+const foneBr = (t) => { const n = (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return n.length < 10 ? t : "(" + n.slice(0, 2) + ") " + n.slice(2, -4) + "-" + n.slice(-4); };
+const zap = (t, texto) => "https://wa.me/55" + (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") + (texto ? "?text=" + encodeURIComponent(texto) : "");
+window.escritorioCodigo = ({ lista, criar }) => { // one code per person: the office says who it is, and that name goes over the picture
+  const miolo = el("div.miolo"), d = dialogo(miolo);
+  const pronto1 = ({ n, nome, telefone, semNome }) => {
+    const link = LINK_DO_CLIENTE + "/?c=" + n, t = "Olá, " + nome.split(" ")[0] + "! Para assistir à audiência, abra " + link + "\nCódigo: " + n + "\n\nEste acesso é só seu. É proibido gravar e compartilhar.";
+    miolo.replaceChildren(el("h2", "Código de " + nome), el("p", "Mande só para " + telefone + ". " + (semNome ? "O nome ainda não aparece na imagem: falta atualizar as regras do Firebase." : "O nome e o telefone aparecem sobre a imagem da audiência.")), el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba."),
+      el("div.acoes", el("a.bt.prim", { href: zap(telefone, t), target: "_blank", rel: "noopener" }, "Mandar no WhatsApp"), el("button", { onclick: () => copiar(t, "Link e código copiados.") }, "Copiar link e código"), el("button", { onclick: novo }, "Colocar outra pessoa"), el("button", { onclick: () => d.close() }, "Fechar")));
+  };
+  function novo() {
+    const nome = el("input", { maxLength: 60, autocomplete: "off", placeholder: "Nome e sobrenome" }), fone = el("input", { type: "tel", inputMode: "tel", autocomplete: "off", placeholder: "(27) 99999-9999" }), er = erroBox(), ir = el("button.prim", { type: "submit" }, "Criar código"), ja = lista();
+    miolo.replaceChildren(el("form.pilha", { noValidate: true, onsubmit: async (e) => {
+      e.preventDefault(); const quem = nome.value.trim().replace(/\s+/g, " "); if (!/\S{2,} .*\S{2,}/.test(quem)) return mostrarErro(er, "Escreva o nome e o sobrenome.", nome); if (!foneOk(fone.value)) return mostrarErro(er, "Escreva o WhatsApp com DDD. Exemplo: (27) 99999-9999", fone);
+      ir.disabled = true; try { const n = await criar(quem, foneBr(fone.value)); if (!n) { d.close(); recado("A transmissão acabou."); return; } pronto1(lista().find((p) => p.n === n)); } catch (x) { console.error(x); ir.disabled = false; mostrarErro(er, "Não consegui criar o código. Tente de novo."); }
+    } }, el("h2", "Quem vai assistir?"), el("p", "Cada pessoa recebe um código só dela. O nome e o telefone aparecem sobre a imagem da audiência, e ela não consegue mudar."), campo("Nome completo", nome), campo("WhatsApp", fone, "O link vai para este número."), er, el("div.acoes", ir, el("button", { onclick: () => d.close() }, "Fechar"))),
+      ja.length ? el("div.pilha", el("h2", "Códigos já criados"), ja.map((p) => el("div.acoes.ja-criado", el("span", p.nome), el("button", { onclick: () => pronto1(p) }, "Ver código")))) : "");
+    nome.focus();
+  }
+  novo();
 };
