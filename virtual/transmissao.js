@@ -55,6 +55,13 @@ async function iniciar({ nome, pode, comMicrofone }) {
   return { temSom, vozFalhou };
 }
 
+// The answer goes straight to the database: the library's own queue can take too long while this tab is hidden behind the hearing.
+const DIRETO = "https://firestore.googleapis.com/v1/projects/escritorio-f20fa/databases/(default)/documents/escritorio-telao-sinais/";
+async function responder(ref, resposta) {
+  try { const r = await fetch(DIRETO + ref.id + "?updateMask.fieldPaths=resposta&currentDocument.exists=true", { method: "PATCH", headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken(), "Content-Type": "application/json" }, body: JSON.stringify({ fields: { resposta: { stringValue: resposta } } }) }); if (r.ok) return; } catch (e) {}
+  await updateDoc(ref, { resposta });
+}
+
 async function atender(eu, id, pedido) {
   const ref = doc(fs, "escritorio-telao-sinais", id);
   const cliente = pedido.de === "cliente"; // came with a code instead of an account
@@ -68,7 +75,7 @@ async function atender(eu, id, pedido) {
     await pc.setLocalDescription(await pc.createAnswer());
     for (const s of pc.getSenders()) if (s.track && s.track.kind === "video") { const p = s.getParameters(); if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 2500000; p.degradationPreference = "maintain-resolution"; s.setParameters(p).catch(() => {}); } }
     await juntarRotas(pc, !!pedido.caminho && pedido.caminho !== SERVIDORES);
-    if (eu.pares.get(id) === pc) await updateDoc(ref, { resposta: pc.localDescription.sdp });
+    if (eu.pares.get(id) === pc) await responder(ref, pc.localDescription.sdp);
   } catch (e) { console.error(e); pc.close(); }
 }
 

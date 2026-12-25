@@ -83,6 +83,7 @@ function marcar() { desmarcar(); hora(); relogio = setInterval(hora, 1000); pass
 function desmarcar() { clearInterval(relogio); clearInterval(passeio); relogio = passeio = 0; $("marca").hidden = true; }
 $("video").addEventListener("resize", recomecar); addEventListener("resize", recomecar);
 
+const perguntar = (id) => Promise.race([fetch("https://firestore.googleapis.com/v1/projects/escritorio-f20fa/databases/(default)/documents/escritorio-telao-sinais/" + id, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && d.fields), new Promise((ok) => setTimeout(ok, 4000))]).catch(() => null);
 const msg = (m, b) => { $("msg").textContent = m; $("meio").hidden = !m; $("denovo").hidden = !b; };
 function soltar() { vez++; if (pc) pc.close(); pc = null; if (ref) deleteDoc(ref).catch(() => {}); ref = null; $("som").hidden = $("cheia").hidden = true; }
 function acabou() { if ($("sala").hidden) { inicio(); erro("A audiência terminou."); return; } soltar(); desmarcar(); parar.forEach((f) => f()); parar = []; $("video").srcObject = null; msg("A audiência terminou. Pode fechar esta página."); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
@@ -95,7 +96,9 @@ async function conectar() {
   try {
     await p.setLocalDescription(await p.createOffer()); await rotas(p, servidores !== SERVIDORES); if (n !== vez) return;
     const r = doc(collection(fs, "escritorio-telao-sinais")); await setDoc(r, { sessao: sala.sessao, de: "cliente", codigo, dono: sala.dono, oferta: p.localDescription.sdp, em: Date.now() }); if (n !== vez) { deleteDoc(r).catch(() => {}); return; } ref = r;
-    let ja = false; const s = onSnapshot(r, (x) => { const d = x.exists() && x.data(); if (n !== vez) return s && s(); if (d && d.negado) { clearTimeout(limite); return acabou(); } if (d && d.resposta && !ja) { ja = respondeu = true; p.setRemoteDescription({ type: "answer", sdp: d.resposta }).catch(falhou); } }, () => {}); parar.push(s);
+    let ja = false; const chegou = (resposta, negado) => { if (n !== vez || ja) return; if (negado) { ja = true; clearTimeout(limite); acabou(); } else if (resposta) { ja = respondeu = true; p.setRemoteDescription({ type: "answer", sdp: resposta }).catch(falhou); } };
+    const s = onSnapshot(r, (x) => { const d = x.exists() && x.data(); if (d) chegou(d.resposta, d.negado); }, () => {}); parar.push(s);
+    while (n === vez && !ja) { await new Promise((ok) => setTimeout(ok, 700)); if (n === vez && !ja) await perguntar(r.id).then((d) => d && chegou(d.resposta && d.resposta.stringValue, d.negado && d.negado.booleanValue)); } // the live channel can be late, and the office only waits 15 s: ask directly too
   } catch (e) { if (n !== vez) return; clearTimeout(limite); if (e && e.code === "permission-denied") return acabou(); console.error(e); falhou(); } // denied: the broadcast is over
 }
 $("denovo").addEventListener("click", () => { tentativas = 0; conectar(); }); $("som").addEventListener("click", () => { $("video").muted = false; $("video").play(); $("som").hidden = true; });
