@@ -49,7 +49,7 @@ const FUNCOES = [
   ["assistente", "Assistente", { ...TODAS, raiox: 0, ganhos: 0 }],
   ["estagio", "Estagiário(a)", { ...TODAS, agenda: 1, custodias: 1, prazos: 1, pix: 0, cobrancas: 0, ganhos: 0 }],
 ];
-const VERSAO = "?v=17"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
+const VERSAO = "?v=18"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
 const alvoDe = (id) => (id === "audiencia" ? "virtual/compartilhar.html" : id + "/index.html") + VERSAO;
 const nivel = (p, f) => (!p ? 0 : p.papel === "dono" ? 2 : f === "audiencia" && nivel(p, "virtual") === 1 ? 1 : Number((p.pode || {})[f]) || 0);
 

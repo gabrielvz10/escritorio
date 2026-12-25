@@ -6,14 +6,18 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, collection, doc, query, where, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const SERVIDORES = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
+// The client's phone may be on a network that blocks the direct way: with the code, both sides can use a relay (kept in Cloudflare).
+const CAMINHO = "https://rafaelgrubertadvocacia.pages.dev/caminho?c=";
+const pedirCaminho = (n) => Promise.race([fetch(CAMINHO + n).then((r) => (r.ok ? r.json() : null)), new Promise((ok) => setTimeout(ok, 5000))]).then((d) => (d && d.iceServers ? d.iceServers : SERVIDORES)).catch(() => SERVIDORES);
 const fs = getFirestore(getApp()), auth = getAuth(getApp());
 let t = null; // the broadcast in progress
 
-const juntarRotas = (pc) => new Promise((ok) => { // waits until this computer knows its own addresses
+const juntarRotas = (pc, comReserva) => new Promise((ok) => { // waits until this computer knows its own addresses
   if (pc.iceGatheringState === "complete") return ok();
   const fim = () => { clearTimeout(limite); pc.removeEventListener("icegatheringstatechange", ver); ok(); };
-  const ver = () => { if (pc.iceGatheringState === "complete") fim(); }, limite = setTimeout(fim, 2500);
+  const ver = () => { if (pc.iceGatheringState === "complete") fim(); }, limite = setTimeout(fim, comReserva ? 7000 : 2500);
   pc.addEventListener("icegatheringstatechange", ver);
+  if (comReserva) pc.addEventListener("icecandidate", (e) => { if (e.candidate && e.candidate.type === "relay") setTimeout(fim, 600); });
 });
 
 async function iniciar({ nome, pode, comMicrofone }) {
@@ -55,14 +59,15 @@ async function atender(eu, id, pedido) {
   const ref = doc(fs, "escritorio-telao-sinais", id);
   const cliente = pedido.de === "cliente"; // came with a code instead of an account
   if (cliente ? !eu.codigos.has(pedido.codigo) : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
-  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); pc.cliente = cliente; pc.nome = cliente ? eu.codigos.get(pedido.codigo).nome : ""; eu.pares.set(id, pc);
+  if (cliente) { eu.pares.set(id, null); const s = await pedirCaminho(pedido.codigo); if (t !== eu || !eu.pares.has(id)) return; pedido.caminho = s; } // null holds the place while it waits
+  const pc = new RTCPeerConnection({ iceServers: pedido.caminho || SERVIDORES }); pc.cliente = cliente; pc.nome = cliente ? eu.codigos.get(pedido.codigo).nome : ""; eu.pares.set(id, pc);
   pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") pc.close(); mostrar(); });
   try {
     await pc.setRemoteDescription({ type: "offer", sdp: pedido.oferta });
     eu.fluxo.getTracks().forEach((f) => pc.addTrack(f, eu.fluxo));
     await pc.setLocalDescription(await pc.createAnswer());
     for (const s of pc.getSenders()) if (s.track && s.track.kind === "video") { const p = s.getParameters(); if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 2500000; p.degradationPreference = "maintain-resolution"; s.setParameters(p).catch(() => {}); } }
-    await juntarRotas(pc);
+    await juntarRotas(pc, !!pedido.caminho && pedido.caminho !== SERVIDORES);
     if (eu.pares.get(id) === pc) await updateDoc(ref, { resposta: pc.localDescription.sdp });
   } catch (e) { console.error(e); pc.close(); }
 }
