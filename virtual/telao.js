@@ -4,7 +4,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/f
 import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, el, estado, fs, auth, online, toast, renderLista } from "./comum.js";
 import { CADEIRAS } from "./mapa.js";
-import { receber } from "./receber.js";
+import { receber, mostrarParaCliente, SEM_CODIGO } from "./receber.js";
 
 const SEM_SINAL_MS = 150000; // the broadcaster confirms every 20 s (up to 1 min when the tab is in the background)
 let vivo = null, visto = { ativo: 0, em: 0 }, cadeira = null, h = null; // h = what the view can do: { irParaCadeira, levantar, pintar(name), video(element), naSala() }
@@ -22,7 +22,7 @@ document.body.insertAdjacentHTML("beforeend", `
 <div class="painel sentado" id="sentado" hidden><span id="sentado-txt" role="status"></span><button type="button" id="sentado-sair">Levantar da cadeira</button></div>
 <div class="painel gravando" id="gravando" hidden><i></i><span id="gravando-txt"></span><button type="button" id="gravando-parar">Parar gravação</button></div>
 <div class="assistir" id="assistir" role="dialog" aria-label="Audiência ao vivo" hidden>
-  <div class="barra"><span class="aovivo"><i></i>Ao vivo</span><b id="assistir-quem"></b><button type="button" id="assistir-gravar" hidden>Gravar</button><button type="button" id="assistir-som" hidden>Ligar o som</button><button type="button" id="assistir-cheia">Tela cheia</button><button type="button" id="assistir-sair">Levantar da cadeira</button></div>
+  <div class="barra"><span class="aovivo"><i></i>Ao vivo</span><b id="assistir-quem"></b><button type="button" id="assistir-gravar" hidden>Gravar</button><button type="button" id="assistir-codigo" hidden>Mostrar para o cliente</button><button type="button" id="assistir-som" hidden>Ligar o som</button><button type="button" id="assistir-cheia">Tela cheia</button><button type="button" id="assistir-sair">Levantar da cadeira</button></div>
   <div class="palco-video"><video id="assistir-video" playsinline autoplay></video><div class="espera" id="assistir-espera"><p id="assistir-msg" role="status"></p><button type="button" id="assistir-denovo" hidden>Tentar de novo</button></div></div>
 </div>
 <div class="recorte" id="transmitir" hidden>
@@ -114,7 +114,7 @@ function alternarGravacao() {
 }
 ["assistir-gravar", "gravando-parar"].forEach((id) => $(id).addEventListener("click", alternarGravacao));
 function mostrarGravacao(ver, propria) {
-  const g = propria ? T().minhaGravacao() : gravacao, b = $("assistir-gravar"); b.hidden = !podeGravar() || !(propria || (c && c.ligado()) || querGravar);
+  const g = propria ? T().minhaGravacao() : gravacao, b = $("assistir-gravar"); $("assistir-codigo").hidden = propria || !(c && c.ligado()); b.hidden = !podeGravar() || !(propria || (c && c.ligado()) || querGravar);
   b.textContent = g ? "Parar gravação " + T().tempo(g) : querGravar && !propria ? "Parar gravação" : "Gravar"; b.classList.toggle("on", !!g);
   $("gravando").hidden = propria || ver || !querGravar; if (!$("gravando").hidden) $("gravando-txt").textContent = g ? "Gravando " + T().tempo(g) : "Reconectando para gravar…";
 }
@@ -133,8 +133,9 @@ function conectarVideo() {
     negou: () => { if (!meu()) return; negado = true; desconectar(); desistiu = alvo.sessao; mensagem(alvo.nome + " escolheu quem pode assistir a esta audiência, e você não está na lista."); },
     falhou: () => { if (!meu()) return; if (++tentativas < 3) { conectarVideo(); return; } desconectar(); desistiu = alvo.sessao; mensagem("Não consegui receber o vídeo. A internet daqui ou de " + alvo.nome + " pode estar falhando. Tente de novo ou por outra rede.", true); },
   });
-  eu.sessao = alvo.sessao; eu.parar = linha.parar; eu.ligado = () => !!linha.pc && linha.pc.connectionState === "connected";
+  eu.sessao = alvo.sessao; eu.parar = linha.parar; eu.linha = linha; eu.ligado = () => !!linha.pc && linha.pc.connectionState === "connected";
 }
+$("assistir-codigo").addEventListener("click", () => { const b = $("assistir-codigo"); if (!c) return; b.disabled = true; mostrarParaCliente(c.linha).catch((e) => { console.error(e); toast(SEM_CODIGO, 6000); }).finally(() => { b.disabled = false; }); });
 $("assistir-denovo").addEventListener("click", () => { tentativas = 0; desistiu = ""; if (vivo) conectarVideo(); });
 $("assistir-som").addEventListener("click", () => { const v = $("assistir-video"); v.muted = false; v.play().catch(() => {}); $("assistir-som").hidden = true; });
 $("assistir-cheia").addEventListener("click", () => {

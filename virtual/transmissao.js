@@ -4,7 +4,7 @@
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, query, where, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { SERVIDORES, caminhoDaEquipe, juntarRotas } from "./receber.js";
+import { SERVIDORES, caminhoDaEquipe, direto, juntarRotas } from "./receber.js?v=17";
 
 // Whoever watches may be on a network that blocks the direct way: both sides can use a relay (kept in Cloudflare). The client gets it with the code; the team, with its account.
 const CAMINHO = "https://rafaelgrubertadvocacia.pages.dev/caminho?c=", CODIGO = "https://rafaelgrubertadvocacia.pages.dev/codigo?t=";
@@ -60,6 +60,7 @@ async function atender(eu, id, pedido) {
   if (cliente ? !eu.codigos.has(pedido.codigo) : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
   eu.pares.set(id, null); const servidores = await (cliente ? pedirCaminho(pedido.codigo) : caminhoDaEquipe(auth)); if (t !== eu || !eu.pares.has(id)) return; // null holds the place while it waits
   const pc = new RTCPeerConnection({ iceServers: servidores }); pc.cliente = cliente; pc.nome = cliente ? eu.codigos.get(pedido.codigo).nome : ""; eu.pares.set(id, pc);
+  if (!cliente) pc.addEventListener("datachannel", (e) => atenderPedidos(eu, e.channel)); // never the client
   pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") pc.close(); mostrar(); });
   try {
     await pc.setRemoteDescription({ type: "offer", sdp: pedido.oferta });
@@ -164,13 +165,18 @@ const apagarCodigo = (n) => deleteDoc(doc(fs, "codigos", n)).then(() => guardar(
 async function criarCodigo(nome, telefone) { // the record has a long secret name; the server gives the six digits that stand for it
   const eu = t; if (!eu) return null;
   if (!eu.codigos.size) await Promise.all(guardados().map(apagarCodigo)); // the computer was turned off in the middle of the last one
-  const dados = { dono: eu.uid, sessao: eu.sessao, em: Date.now(), cliente: nome, telefone }; let id = crypto.randomUUID().replace(/-/g, ""), n;
-  try { await setDoc(doc(fs, "codigos", id), dados); } catch (e) { // Firebase rules not updated yet: the old way, with the six digits as the name
-    if (!e || e.code !== "permission-denied") throw e; id = n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000); await setDoc(doc(fs, "codigos", id), dados);
-  }
+  const id = crypto.randomUUID().replace(/-/g, ""), txt = (v) => ({ stringValue: v }); let n; // straight to the database: with this tab hidden behind the hearing, the library's own queue can take too long
+  const w = await direto(auth, "codigos?documentId=" + id, { method: "POST", body: JSON.stringify({ fields: { dono: txt(eu.uid), sessao: txt(eu.sessao), em: { integerValue: String(Date.now()) }, cliente: txt(nome), telefone: txt(telefone) } }) }); if (!w.ok) throw new Error("codigo " + w.status);
   guardar([...guardados(), id]);
-  try { if (!n) { const r = await fetch(CODIGO + id, { method: "POST" }); if (!r.ok) throw new Error("codigo " + r.status); n = (await r.json()).c; } } catch (e) { apagarCodigo(id); throw e; }
+  try { const r = await fetch(CODIGO + id, { method: "POST" }); if (!r.ok) throw new Error("codigo " + r.status); n = (await r.json()).c; } catch (e) { apagarCodigo(id); throw e; }
   if (t !== eu) { apagarCodigo(id); return null; } eu.codigos.set(id, { n, nome, telefone }); return n;
+}
+function atenderPedidos(eu, canal) { // someone of the team who is watching wants a code for the client
+  canal.addEventListener("message", async (e) => {
+    let d, r; try { d = JSON.parse(e.data); } catch (x) { return; } const ok = (v, max) => typeof v === "string" && v.trim() && v.length <= max;
+    try { if (t !== eu) r = {}; else if (d.lista) r = { lista: [...eu.codigos.values()] }; else if (ok(d.nome, 60) && ok(d.telefone, 20)) r = { n: await criarCodigo(d.nome, d.telefone) }; else r = { erro: "pedido" }; } catch (x) { console.error(x); r = { erro: "codigo" }; }
+    if (canal.readyState === "open") canal.send(JSON.stringify({ ...r, k: d.k }));
+  });
 }
 const abrirCodigo = () => { if (t) window.escritorioCodigo({ lista: () => (t ? [...t.codigos.values()] : []), criar: criarCodigo }); };
 
