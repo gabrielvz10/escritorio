@@ -1,11 +1,11 @@
 // The big screen: who is broadcasting, the window to start a broadcast, and watching from an armchair.
 // The broadcasting itself is in transmissao.js, which runs in the outer page.
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { $, el, estado, fs, auth, online, toast, renderLista } from "./comum.js";
 import { CADEIRAS } from "./mapa.js";
+import { receber } from "./receber.js";
 
-const SERVIDORES = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
 const SEM_SINAL_MS = 150000; // the broadcaster confirms every 20 s (up to 1 min when the tab is in the background)
 let vivo = null, visto = { ativo: 0, em: 0 }, cadeira = null, h = null; // h = what the view can do: { irParaCadeira, levantar, pintar(name), video(element), naSala() }
 
@@ -81,8 +81,7 @@ $("tr-ir").addEventListener("click", async () => {
 // Whoever is in the big-screen room receives the video, and it plays on the screen itself without sound.
 // Clicking the screen or sitting in an armchair opens the same video large, with sound.
 const mini = el("video", "mini"); mini.muted = true; mini.playsInline = true; mini.autoplay = true; mini.setAttribute("muted", ""); mini.setAttribute("aria-hidden", "true"); document.body.appendChild(mini);
-let c = null, tentativas = 0, desistiu = "", negado = false, aberto = false, naSalaEm = -1e9; // c = my connection { pc, sessao, ref, parar, limite }; desistiu = broadcast I stopped trying to receive
-const juntarRotas = (pc) => new Promise((ok) => { if (pc.iceGatheringState === "complete") return ok(); const lim = setTimeout(ok, 2500); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(lim); ok(); } }); });
+let c = null, tentativas = 0, desistiu = "", negado = false, aberto = false, naSalaEm = -1e9; // c = my connection { sessao, parar(), ligado() }; desistiu = broadcast I stopped trying to receive
 function mensagem(m, denovo) { $("assistir-espera").hidden = !m; $("assistir-msg").textContent = m || ""; $("assistir-denovo").hidden = !denovo; }
 // The broadcaster sees the same picture on the screen, straight from this computer.
 let minha = null;
@@ -109,47 +108,32 @@ function pararGravacao() { const g = gravacao; gravacao = null; if (g) g.parar()
 function alternarGravacao() {
   if (transmitindo()) T().alternarGravacao();
   else if (querGravar) { querGravar = ""; pararGravacao(); }
-  else if (vivo && c && c.pc.connectionState === "connected") { querGravar = vivo.sessao; comecarGravacao(); }
+  else if (vivo && c && c.ligado()) { querGravar = vivo.sessao; comecarGravacao(); }
   else toast("Espere a imagem aparecer para gravar.");
   atualizar();
 }
 ["assistir-gravar", "gravando-parar"].forEach((id) => $(id).addEventListener("click", alternarGravacao));
 function mostrarGravacao(ver, propria) {
-  const g = propria ? T().minhaGravacao() : gravacao, b = $("assistir-gravar"); b.hidden = !podeGravar() || !(propria || (c && c.pc.connectionState === "connected") || querGravar);
+  const g = propria ? T().minhaGravacao() : gravacao, b = $("assistir-gravar"); b.hidden = !podeGravar() || !(propria || (c && c.ligado()) || querGravar);
   b.textContent = g ? "Parar gravação " + T().tempo(g) : querGravar && !propria ? "Parar gravação" : "Gravar"; b.classList.toggle("on", !!g);
   $("gravando").hidden = propria || ver || !querGravar; if (!$("gravando").hidden) $("gravando-txt").textContent = g ? "Gravando " + T().tempo(g) : "Reconectando para gravar…";
 }
-function desconectar() { pararGravacao(); const a = c; c = null; if (!a) return; clearTimeout(a.limite); if (a.parar) a.parar(); a.pc.close(); if (a.ref) deleteDoc(a.ref).catch(() => {}); $("assistir-video").srcObject = mini.srcObject = null; h.video(null); }
+function desconectar() { pararGravacao(); const a = c; c = null; if (!a) return; a.parar(); $("assistir-video").srcObject = mini.srcObject = null; h.video(null); }
 function tocarGrande() { // with sound; if the browser blocks it, silent with a button to turn the sound on
   const v = $("assistir-video"); if (!c) return; v.muted = false; $("assistir-som").hidden = true;
   v.play().catch((x) => { if (x.name === "NotAllowedError" && aberta()) { v.muted = true; v.play().catch(() => {}); $("assistir-som").hidden = false; } });
 }
-async function conectarVideo() {
-  desconectar(); const alvo = vivo, uid = estado.usuario.uid; mensagem("Conectando com " + alvo.nome + "…");
-  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }), eu = c = { pc, sessao: alvo.sessao };
-  const falhou = () => { if (c !== eu) return; if (++tentativas < 3) { conectarVideo(); return; } desconectar(); desistiu = alvo.sessao; mensagem("Não consegui receber o vídeo. A internet daqui ou de " + alvo.nome + " pode estar bloqueando a ligação direta. Tente por outra rede.", true); };
-  eu.limite = setTimeout(falhou, 20000);
-  pc.addTransceiver("video", { direction: "recvonly" }); pc.addTransceiver("audio", { direction: "recvonly" });
+function conectarVideo() {
+  desconectar(); const alvo = vivo, eu = {}, meu = () => c === eu; c = eu; mensagem("Conectando com " + alvo.nome + "…");
   const fluxo = new MediaStream(); $("assistir-video").srcObject = mini.srcObject = fluxo; $("assistir-video").muted = true;
-  pc.addEventListener("track", (e) => { fluxo.addTrack(e.track); mini.play().catch(() => {}); if (aberta()) tocarGrande(); });
-  pc.addEventListener("connectionstatechange", () => {
-    if (c !== eu) return;
-    if (pc.connectionState === "connected") { clearTimeout(eu.limite); tentativas = 0; mensagem(""); h.video(mini); if (querGravar === eu.sessao) comecarGravacao(); }
-    else if (pc.connectionState === "disconnected") mensagem("A internet falhou. Reconectando…");
-    else if (pc.connectionState === "failed") falhou();
+  const linha = receber(fs, auth, alvo, {
+    faixa: (f) => { if (!meu()) return; fluxo.addTrack(f); mini.play().catch(() => {}); if (aberta()) tocarGrande(); },
+    ligou: () => { if (!meu()) return; tentativas = 0; mensagem(""); h.video(mini); if (querGravar === eu.sessao) comecarGravacao(); },
+    caiu: () => { if (meu()) mensagem("A internet falhou. Reconectando…"); },
+    negou: () => { if (!meu()) return; negado = true; desconectar(); desistiu = alvo.sessao; mensagem(alvo.nome + " escolheu quem pode assistir a esta audiência, e você não está na lista."); },
+    falhou: () => { if (!meu()) return; if (++tentativas < 3) { conectarVideo(); return; } desconectar(); desistiu = alvo.sessao; mensagem("Não consegui receber o vídeo. A internet daqui ou de " + alvo.nome + " pode estar falhando. Tente de novo ou por outra rede.", true); },
   });
-  try {
-    await pc.setLocalDescription(await pc.createOffer()); await juntarRotas(pc); if (c !== eu) return;
-    const ref = doc(collection(fs, "escritorio-telao-sinais"));
-    await setDoc(ref, { sessao: alvo.sessao, de: uid, dono: alvo.uid, oferta: pc.localDescription.sdp, em: Date.now() });
-    if (c !== eu) { deleteDoc(ref).catch(() => {}); return; }
-    eu.ref = ref; let respondida = false;
-    eu.parar = onSnapshot(ref, (s) => {
-      const d = s.exists() && s.data(); if (!d || c !== eu) return;
-      if (d.negado) { negado = true; desconectar(); desistiu = alvo.sessao; mensagem(alvo.nome + " escolheu quem pode assistir a esta audiência, e você não está na lista."); return; }
-      if (d.resposta && !respondida) { respondida = true; pc.setRemoteDescription({ type: "answer", sdp: d.resposta }).catch(falhou); }
-    }, falhou);
-  } catch (e) { console.error(e); falhou(); }
+  eu.sessao = alvo.sessao; eu.parar = linha.parar; eu.ligado = () => !!linha.pc && linha.pc.connectionState === "connected";
 }
 $("assistir-denovo").addEventListener("click", () => { tentativas = 0; desistiu = ""; if (vivo) conectarVideo(); });
 $("assistir-som").addEventListener("click", () => { const v = $("assistir-video"); v.muted = false; v.play().catch(() => {}); $("assistir-som").hidden = true; });

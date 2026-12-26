@@ -21,17 +21,17 @@
 .pe { padding: 16px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); } .pe label { display: flex; gap: 10px; align-items: center; cursor: pointer; } .pe input { width: 18px; height: 18px; } .no-ar { display: flex; gap: 9px; align-items: center; font-weight: 600; } .no-ar i { width: 10px; height: 10px; border-radius: 50%; background: #ff4d4d; }
 button { font: 600 15px/1.2 Inter, sans-serif; min-height: 44px; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; } button.primary { background: var(--ac); border-color: var(--ac); color: var(--aci); } button.parar { background: #a3221c; border-color: #a3221c; color: #fff; } button:disabled { opacity: .5; cursor: default; }
 .lado { border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 14px; } ol { margin: 0; padding: 0; list-style: none; counter-reset: n; display: grid; gap: 12px; } li { counter-increment: n; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; } li::before { content: counter(n); width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--muted); }
-.erro { color: var(--bad); padding: 0 16px 16px; } [hidden] { display: none !important; }
-@media (max-width: 860px) { .wrap { padding: 20px 16px 32px; } .corpo { grid-template-columns: minmax(0, 1fr); } .pe button { width: 100%; } }
+.corpo.so { grid-template-columns: minmax(0, calc((100vh - 250px) * 16 / 9)); } .erro { color: var(--bad); padding: 0 16px 16px; } [hidden] { display: none !important; }
+@media (max-width: 860px) { .wrap { padding: 20px 16px 32px; } .corpo, .corpo.so { grid-template-columns: minmax(0, 1fr); } .pe button { width: 100%; } }
 </style>
 <link rel="stylesheet" href="../visual.css?v=10">
 </head>
 <body>
 <div class="wrap">
-  <header><h1>Compartilhar a audiência</h1><p class="sub">Você mostra a sua tela e a equipe do escritório assiste.</p></header>
-  <div class="corpo">
-    <section class="caixa"><div class="tela"><video id="video" playsinline autoplay muted hidden></video><div class="vazio" id="vazio" role="status"><b id="v-t"></b><p id="v-p"></p></div></div>
-      <div class="pe" id="pe"><label id="l-mic"><input type="checkbox" id="mic" checked><span>Enviar também a minha voz</span></label><span class="no-ar" id="no-ar" hidden><i></i>A equipe está vendo a sua tela</span><button class="primary" type="button" id="ir">Compartilhar tela</button></div>
+  <header><h1 id="h">Compartilhar a audiência</h1><p class="sub" id="sub">Você mostra a sua tela e a equipe do escritório assiste.</p></header>
+  <div class="corpo" id="corpo">
+    <section class="caixa"><div class="tela" id="tela"><video id="video" playsinline autoplay muted hidden></video><div class="vazio" id="vazio" role="status"><b id="v-t"></b><p id="v-p"></p></div></div>
+      <div class="pe" id="pe"><label id="l-mic"><input type="checkbox" id="mic" checked><span>Enviar também a minha voz</span></label><span class="no-ar" id="no-ar" hidden><i></i>A equipe está vendo a sua tela</span><button type="button" id="som" hidden>Ligar o som</button><button type="button" id="cheia" hidden>Tela cheia</button><button class="primary" type="button" id="ir">Compartilhar tela</button></div>
       <p class="erro" id="erro" role="alert" hidden></p></section>
     <aside class="lado" id="como"><h2>Como fazer</h2><ol><li><span>Entre na audiência pelo Zoom, Teams ou Meet.</span></li><li><span>Volte aqui e clique em <b>Compartilhar tela</b>.</span></li><li><span>Escolha <b>Tela inteira</b> e ligue <b>Compartilhar também o áudio do sistema</b>.</span></li><li><span>Pode voltar para a audiência. Deixe esta aba aberta até o fim.</span></li></ol></aside>
   </div>
@@ -48,19 +48,42 @@ const fb = initializeApp({
   messagingSenderId: "521776994949",
   appId: "1:521776994949:web:a68abec804bb99eab5e7ec"
 }), auth = getAuth(fb), fs = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+import { receber } from "./receber.js?v=16";
 const $ = (id) => document.getElementById(id), T = () => window.top.escritorioTransmissao, daqui = !!(window.top.navigator.mediaDevices && window.top.navigator.mediaDevices.getDisplayMedia);
 let vivo = null, pronto = false, indo = false;
+let c = null, assistindo = "", ligado = false, tentativas = 0, aviso = ""; // watching someone else's broadcast: assistindo = which one
+const posso = () => window.Acesso.nivel("virtual") === 2; // whoever only shows the screen does not watch: the database rules say the same
 // The broadcast lives in the outer page, so it goes on if this frame reloads.
-new Promise((ok, erro) => { if (T()) return ok(); const s = window.top.document.createElement("script"); s.type = "module"; s.src = new URL("./transmissao.js?v=15", import.meta.url).href; s.onload = ok; s.onerror = erro; window.top.document.head.appendChild(s); }).then(() => { pronto = true; ver(); }, () => erro("Não consegui abrir a transmissão. Recarregue a página."));
+new Promise((ok, erro) => { if (T()) return ok(); const s = window.top.document.createElement("script"); s.type = "module"; s.src = new URL("./transmissao.js?v=16", import.meta.url).href; s.onload = ok; s.onerror = erro; window.top.document.head.appendChild(s); }).then(() => { pronto = true; ver(); }, () => erro("Não consegui abrir a transmissão. Recarregue a página."));
 const erro = (m) => { $("erro").textContent = m || ""; $("erro").hidden = !m; };
 function ver() {
-  const minha = pronto && T().ativa(), outro = !minha && vivo && Date.now() - vivo.ativo < 150000 ? vivo.nome || "Outra pessoa" : "", v = $("video");
-  if (minha && !v.srcObject) { v.srcObject = new MediaStream([T().imagem()]); v.play().catch(() => {}); } if (!minha) v.srcObject = null;
-  v.hidden = !minha; $("vazio").hidden = minha; $("no-ar").hidden = !minha; $("l-mic").hidden = minha || !daqui; $("pe").hidden = !daqui;
-  $("v-t").textContent = !daqui ? "Entre pelo computador" : outro ? "A sala está ocupada" : "Nada sendo compartilhado"; $("v-p").textContent = !daqui ? "O navegador do celular não deixa compartilhar a tela. Abra este mesmo site no computador." : outro ? outro + " está transmitindo agora. Quando terminar, o botão volta." : "Quando você compartilhar, a sua tela aparece aqui.";
-  $("ir").textContent = minha ? "Parar de compartilhar" : indo ? "Escolha a tela…" : "Compartilhar tela"; $("ir").className = minha ? "parar" : "primary"; $("ir").disabled = !pronto || indo || !!outro;
+  const minha = pronto && T().ativa(), alvo = !minha && vivo && Date.now() - vivo.ativo < 150000 ? vivo : null, outro = alvo ? alvo.nome || "Outra pessoa" : "", v = $("video"), olho = !!alvo && posso();
+  if (assistindo && (!alvo || alvo.sessao !== assistindo)) { largar(); aviso = ""; }
+  if (minha && !v.srcObject) { v.srcObject = new MediaStream([T().imagem()]); v.muted = true; v.play().catch(() => {}); } if (!minha && !assistindo) v.srcObject = null;
+  v.hidden = !(minha || ligado); $("vazio").hidden = minha || ligado; $("no-ar").hidden = !minha; $("l-mic").hidden = minha || !daqui || !!alvo; $("pe").hidden = !daqui && !olho; $("como").hidden = olho; $("corpo").classList.toggle("so", olho);
+  $("h").textContent = olho ? "Audiência ao vivo" : "Compartilhar a audiência"; $("sub").textContent = olho ? outro + " está transmitindo agora." : "Você mostra a sua tela e a equipe do escritório assiste.";
+  $("v-t").textContent = olho ? (assistindo ? "Abrindo a audiência…" : "Audiência com " + outro) : !daqui ? "Entre pelo computador" : outro ? "A sala está ocupada" : "Nada sendo compartilhado";
+  $("v-p").textContent = olho ? (assistindo ? "Leva alguns segundos." : aviso || "Clique em Assistir para ver e ouvir.") : !daqui ? "O navegador do celular não deixa compartilhar a tela. Abra este mesmo site no computador." : outro ? outro + " está transmitindo agora. Quando terminar, o botão volta." : "Quando você compartilhar, a sua tela aparece aqui.";
+  $("cheia").hidden = !ligado; if (!ligado) $("som").hidden = true;
+  $("ir").textContent = olho ? (assistindo ? "Parar de assistir" : aviso ? "Tentar de novo" : "Assistir") : minha ? "Parar de compartilhar" : indo ? "Escolha a tela…" : "Compartilhar tela"; $("ir").className = minha ? "parar" : assistindo ? "" : "primary"; $("ir").disabled = !olho && (!pronto || indo || !!outro);
 }
+// ---------- watching ----------
+function largar() { const a = c; c = null; assistindo = ""; ligado = false; if (a) a.parar(); $("video").srcObject = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function assistir(alvo) {
+  if (c) c.parar(); const v = $("video"), fluxo = new MediaStream(), nome = alvo.nome || "Outra pessoa"; assistindo = alvo.sessao; ligado = false; aviso = ""; v.srcObject = fluxo; v.muted = false; erro("");
+  const eu = c = receber(fs, auth, alvo, {
+    faixa: (f) => fluxo.addTrack(f),
+    ligou: () => { if (c !== eu) return; ligado = true; tentativas = 0; erro(""); ver(); v.play().catch((e) => { if (e.name !== "NotAllowedError") return; v.muted = true; v.play().catch(() => {}); $("som").hidden = false; }); },
+    caiu: () => { if (c === eu) erro("A internet falhou. Reconectando…"); },
+    negou: () => { if (c !== eu) return; largar(); aviso = nome + " escolheu quem pode assistir a esta audiência, e você não está na lista."; ver(); },
+    falhou: () => { if (c !== eu) return; erro(""); if (++tentativas < 3) return assistir(alvo); largar(); aviso = "Não consegui receber a imagem. A internet daqui ou de " + nome + " pode estar falhando. Tente de novo."; ver(); },
+  }); ver();
+}
+$("som").addEventListener("click", () => { $("video").muted = false; $("video").play().catch(() => {}); $("som").hidden = true; });
+$("cheia").addEventListener("click", () => { const t = $("tela"), v = $("video"); if (document.fullscreenElement) document.exitFullscreen(); else if (t.requestFullscreen) t.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+addEventListener("pagehide", largar);
 $("ir").addEventListener("click", async () => {
+  if (assistindo) { largar(); ver(); return; } if (vivo && posso() && !(pronto && T().ativa()) && Date.now() - vivo.ativo < 150000) { tentativas = 0; assistir(vivo); return; }
   erro(""); if (T().ativa()) { T().parar(); ver(); return; } indo = true; ver();
   try { const r = await T().iniciar({ nome: window.Acesso.nome || "Alguém", pode: null, comMicrofone: $("mic").checked }); if (r && !r.temSom) erro("A equipe está vendo, mas sem o som da audiência. Para ter som, pare e escolha Tela inteira com o áudio ligado."); else if (r && r.vozFalhou) erro("A equipe está vendo, mas sem a sua voz. O navegador não liberou o microfone."); }
   catch (e) { if (!e || e.name !== "NotAllowedError") { console.error(e); erro(e && e.code === "permission-denied" ? "Não deu para começar: outra pessoa já está transmitindo." : "Não deu para começar. Tente de novo."); } }
