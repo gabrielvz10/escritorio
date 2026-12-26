@@ -49,7 +49,7 @@ const FUNCOES = [
   ["assistente", "Assistente", { ...TODAS, raiox: 0, ganhos: 0 }],
   ["estagio", "Estagiário(a)", { ...TODAS, agenda: 1, custodias: 1, prazos: 1, pix: 0, cobrancas: 0, ganhos: 0 }],
 ];
-const VERSAO = "?v=19"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
+const VERSAO = "?v=20"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
 const alvoDe = (id) => (id === "audiencia" ? "virtual/compartilhar.html" : id + "/index.html") + VERSAO;
 const nivel = (p, f) => (!p ? 0 : p.papel === "dono" ? 2 : f === "audiencia" && nivel(p, "virtual") === 1 ? 1 : Number((p.pode || {})[f]) || 0);
 
@@ -248,9 +248,9 @@ const foneBr = (t) => { const n = (t || "").replace(/\D/g, "").replace(/^55(?=\d
 const zap = (t, texto) => "https://wa.me/55" + (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") + (texto ? "?text=" + encodeURIComponent(texto) : "");
 window.escritorioCodigo = ({ lista, criar }) => { // one code per person: the office says who it is, and that name goes over the picture
   const miolo = el("div.miolo"), d = dialogo(miolo);
-  const pronto1 = ({ n, nome, telefone, semNome }) => {
+  const pronto1 = ({ n, nome, telefone }) => {
     const link = LINK_DO_CLIENTE + "/?c=" + n, t = "Olá, " + nome.split(" ")[0] + "! Para assistir à audiência, abra " + link + "\nCódigo: " + n + "\n\nEste acesso é só seu. É proibido gravar e compartilhar.";
-    miolo.replaceChildren(el("h2", "Código de " + nome), el("p", "Mande só para " + telefone + ". " + (semNome ? "O nome ainda não aparece na imagem: falta atualizar as regras do Firebase." : "O nome e o telefone aparecem sobre a imagem da audiência.")), el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba."),
+    miolo.replaceChildren(el("h2", "Código de " + nome), el("p", "Mande só para " + telefone + ". " + "O nome e o telefone aparecem sobre a imagem da audiência."), el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba."),
       el("div.acoes", el("a.bt.prim", { href: zap(telefone, t), target: "_blank", rel: "noopener" }, "Mandar no WhatsApp"), el("button", { onclick: () => copiar(t, "Link e código copiados.") }, "Copiar link e código"), el("button", { onclick: novo }, "Colocar outra pessoa"), el("button", { onclick: () => d.close() }, "Fechar")));
   };
   function novo() {

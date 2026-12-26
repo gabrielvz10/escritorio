@@ -7,7 +7,7 @@ import { getFirestore, collection, doc, query, where, setDoc, updateDoc, deleteD
 
 const SERVIDORES = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
 // The client's phone may be on a network that blocks the direct way: with the code, both sides can use a relay (kept in Cloudflare).
-const CAMINHO = "https://rafaelgrubertadvocacia.pages.dev/caminho?c=";
+const CAMINHO = "https://rafaelgrubertadvocacia.pages.dev/caminho?c=", CODIGO = "https://rafaelgrubertadvocacia.pages.dev/codigo?t=";
 const pedirCaminho = (n) => Promise.race([fetch(CAMINHO + n).then((r) => (r.ok ? r.json() : null)), new Promise((ok) => setTimeout(ok, 5000))]).then((d) => (d && d.iceServers ? d.iceServers : SERVIDORES)).catch(() => SERVIDORES);
 const fs = getFirestore(getApp()), auth = getAuth(getApp());
 let t = null; // the broadcast in progress
@@ -169,16 +169,18 @@ function mostrar() {
 // client can't change them). The codes only work for this broadcast and die with it. The page the client opens is assistir.html.
 const GUARDADO = "escritorio-codigo", guardados = () => (localStorage.getItem(GUARDADO) || "").split(",").filter(Boolean), guardar = (l) => (l.length ? localStorage.setItem(GUARDADO, l.join(",")) : localStorage.removeItem(GUARDADO));
 const apagarCodigo = (n) => deleteDoc(doc(fs, "codigos", n)).then(() => guardar(guardados().filter((x) => x !== n))).catch(() => {});
-async function criarCodigo(nome, telefone) {
+async function criarCodigo(nome, telefone) { // the record has a long secret name; the server gives the six digits that stand for it
   const eu = t; if (!eu) return null;
   if (!eu.codigos.size) await Promise.all(guardados().map(apagarCodigo)); // the computer was turned off in the middle of the last one
-  let falha; for (let k = 0; k < 5; k++) { // a number already in use is refused: try another
-    const n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), semNome = k > 2; // the last tries go without the name: Firebase rules not updated yet
-    try { await setDoc(doc(fs, "codigos", n), { dono: eu.uid, sessao: eu.sessao, em: Date.now(), ...(semNome ? {} : { cliente: nome, telefone }) }); guardar([...guardados(), n]); if (t !== eu) { apagarCodigo(n); return null; } eu.codigos.set(n, { nome, telefone, semNome }); return n; } catch (e) { falha = e; if (!e || e.code !== "permission-denied") break; }
+  const dados = { dono: eu.uid, sessao: eu.sessao, em: Date.now(), cliente: nome, telefone }; let id = crypto.randomUUID().replace(/-/g, ""), n;
+  try { await setDoc(doc(fs, "codigos", id), dados); } catch (e) { // Firebase rules not updated yet: the old way, with the six digits as the name
+    if (!e || e.code !== "permission-denied") throw e; id = n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000); await setDoc(doc(fs, "codigos", id), dados);
   }
-  throw falha;
+  guardar([...guardados(), id]);
+  try { if (!n) { const r = await fetch(CODIGO + id, { method: "POST" }); if (!r.ok) throw new Error("codigo " + r.status); n = (await r.json()).c; } } catch (e) { apagarCodigo(id); throw e; }
+  if (t !== eu) { apagarCodigo(id); return null; } eu.codigos.set(id, { n, nome, telefone }); return n;
 }
-const abrirCodigo = () => { if (t) window.escritorioCodigo({ lista: () => (t ? [...t.codigos].map(([n, p]) => ({ n, ...p })) : []), criar: criarCodigo }); };
+const abrirCodigo = () => { if (t) window.escritorioCodigo({ lista: () => (t ? [...t.codigos.values()] : []), criar: criarCodigo }); };
 
 window.escritorioTransmissao = { iniciar, parar, abrirCodigo, ativa: () => !!t, imagem: () => (t ? t.tela.getVideoTracks()[0] : null),
   podeGravar: () => !!formato(), gravar, tempo, alternarGravacao, minhaGravacao: () => t && t.gravacao };
