@@ -932,7 +932,8 @@ async function baixarArquivo(custId, arq) {
   const b64 = partes.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((d) => d.data().d).join("");
   const bin = atob(b64); const u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return new Blob([u8], { type: arq.tipo || "application/octet-stream" });
+  const tipo = String(arq.tipo || "").split(";")[0].trim(); // never a page or anything that runs inside the system
+  return new Blob([u8], { type: /^(image\/(?!svg)|audio\/|video\/|application\/(pdf$|msword$|vnd\.))/i.test(tipo) && !/\+xml/i.test(tipo) ? tipo : "application/octet-stream" });
 }
 const AUDIO_EXT = { opus: "audio/ogg", ogg: "audio/ogg", oga: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", aac: "audio/aac", wav: "audio/wav" };
 function tipoDe(file) {
