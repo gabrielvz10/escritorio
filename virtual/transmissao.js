@@ -50,7 +50,7 @@ async function iniciar({ nome, pode, comMicrofone }) {
 // The answer goes straight to the database: the library's own queue can take too long while this tab is hidden behind the hearing.
 const DIRETO = "https://firestore.googleapis.com/v1/projects/escritorio-f20fa/databases/(default)/documents/escritorio-telao-sinais/";
 async function responder(ref, resposta) {
-  try { const r = await fetch(DIRETO + ref.id + "?updateMask.fieldPaths=resposta&currentDocument.exists=true", { method: "PATCH", headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken(), "Content-Type": "application/json" }, body: JSON.stringify({ fields: { resposta: { stringValue: resposta } } }) }); if (r.ok) return; } catch (e) {}
+  try { const r = await fetch(DIRETO + encodeURIComponent(ref.id) + "?updateMask.fieldPaths=resposta&currentDocument.exists=true", { method: "PATCH", headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken(), "Content-Type": "application/json" }, body: JSON.stringify({ fields: { resposta: { stringValue: resposta } } }) }); if (r.ok) return; } catch (e) {}
   await updateDoc(ref, { resposta });
 }
 
