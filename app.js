@@ -49,7 +49,7 @@ const FUNCOES = [
   ["assistente", "Assistente", { ...TODAS, raiox: 0, ganhos: 0 }],
   ["estagio", "Estagiário(a)", { ...TODAS, agenda: 1, custodias: 1, prazos: 1, pix: 0, cobrancas: 0, ganhos: 0 }],
 ];
-const VERSAO = "?v=22"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
+const VERSAO = "?v=23"; // raise together with v= in index.html and virtual/index.html, so browsers drop the old files
 const alvoDe = (id) => (id === "audiencia" ? "virtual/compartilhar.html" : id + "/index.html") + VERSAO;
 const nivel = (p, f) => (!p ? 0 : p.papel === "dono" ? 2 : f === "audiencia" && nivel(p, "virtual") === 1 ? 1 : Number((p.pode || {})[f]) || 0);
 
@@ -107,6 +107,7 @@ async function montarEquipe() {
 }
 
 const ativos = () => equipe.filter((p) => p.ativo !== false);
+window.sistemaEquipe = () => ativos().map((p) => ({ uid: p.uid || "", nome: p.nome || p.curto, ve: nivel(p, "virtual") > 0 })); // who can be chosen to watch a broadcast
 function pronto() {
   if (!eu || !esc || faltaEquipe) return;
   const nomes = (l) => [...new Set(l.map((p) => p.curto || primeiro(p.nome)))];

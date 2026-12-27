@@ -48,13 +48,22 @@ export const quemTransmite = () => vivo && vivo.uid;
 export function cadeiraOcupada(n) { for (const [, d] of estado.outros) if (online(d) && d.cadeira === n) return d.nome || "Alguém"; return null; }
 
 // ---------- broadcasting ----------
+const NAO_ENTROU = "Ainda não entrou no sistema", SEM_EQUIPE = "Ainda não tem ninguém na equipe para escolher.";
+// Everybody of the team is on the list, also who never opened this page. Whoever cannot watch yet stays there, with the reason.
+function montarPessoas() {
+  const lista = $("tr-pessoas"), eu = estado.usuario && estado.usuario.uid; let time = []; try { time = fora.sistemaEquipe(); } catch (e) { console.error(e); }
+  time = time.filter((p) => !p.uid || p.uid !== eu).sort((a, b) => a.nome.localeCompare(b.nome));
+  lista.replaceChildren(...time.map((p) => {
+    const l = el("label", "marca"), c = el("input"), t = el("span", null, p.nome), nao = !p.ve ? "Sem acesso às audiências" : !p.uid ? NAO_ENTROU : ""; c.type = "checkbox"; c.value = p.uid; c.disabled = !!nao; if (nao) l.classList.add("nao");
+    const obs = nao || (online(estado.outros.get(p.uid)) ? "Na sala agora" : ""); if (obs) t.append(el("small", null, obs)); l.append(c, t); return l;
+  }));
+  if (!time.length) lista.append(el("p", null, SEM_EQUIPE));
+}
 export function clicarTelao() {
   if (transmitindo()) { aberto = true; atualizar(); return; }
   if (vivo) { aberto = true; atualizar(); return; }
   if (!navigator.mediaDevices || !fora.navigator.mediaDevices.getDisplayMedia) { toast("Para transmitir, abra o escritório virtual no computador."); return; }
-  const lista = $("tr-pessoas"); lista.replaceChildren();
-  [...estado.outros.entries()].sort((a, b) => (a[1].nome || "").localeCompare(b[1].nome || "")).forEach(([uid, d]) => { const l = el("label", "marca"), c = el("input"); c.type = "checkbox"; c.value = uid; l.append(c, el("span", null, d.nome || "Alguém")); lista.appendChild(l); });
-  if (!lista.children.length) lista.appendChild(el("p", null, "Ninguém mais entrou no escritório virtual ainda."));
+  montarPessoas();
   $("tr-erro").hidden = true; $("transmitir").hidden = false; $("tr-ir").focus();
 }
 const fecharTransmitir = () => { $("transmitir").hidden = true; };
