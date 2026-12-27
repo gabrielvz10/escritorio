@@ -430,7 +430,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     return g.length > 3 ? lista.length + " parcelas de valores diferentes" : g.map((x) => x.n + "x de " + money(x.v)).join(" + ");
   }
   // Installments paid before the contract was registered: valorJaPago / valorParcela.
-  function anterioresDe(c) { const j = Number(c.valorJaPago) || 0, v = Number(c.valorParcela) || 0; return j > 0 && v > 0 ? Math.round(j / v) : 0; }
+  function anterioresDe(c) { const j = Number(c.valorJaPago) || 0, v = Number(c.valorParcela) || 0; return j > 0 && v > 0 ? Math.min(600, Math.round(j / v)) : 0; }
   function totalParc(c) { return anterioresDe(c) + c.parcelas; }
   function numParc(p) { return p.n + anterioresDe(p.c); }
   function contratanteTxt(c) { return c.contratante ? c.contratante + (c.parentesco ? " (" + c.parentesco + ")" : "") : (c.parentesco && c.parentesco !== "Próprio cliente" ? c.parentesco : ""); }
@@ -579,7 +579,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
       wrap.appendChild(el("div", "empty", contratos.length ? "Nenhum contrato com esse filtro." : "Nenhum contrato ainda. Toque em \"+ Novo contrato\" para cadastrar o primeiro."));
       return;
     }
-    list.forEach(({ c, ps }) => wrap.appendChild(contractCard(c, ps)));
+    list.forEach(({ c, ps }) => { try { wrap.appendChild(contractCard(c, ps)); } catch (e) { console.warn(e); } }); // one saved wrong does not hide the others
   }
 
   function contractCard(c, ps) {
