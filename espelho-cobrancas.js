@@ -22,7 +22,7 @@ function vencimentosDe(c) {
   const ent = Number(c.valorEntrada) || 0;
   if (ent > 0) out.push(Object.assign({ venc: c.dataEntrada || c.primeiroVencimento, parcela: "Entrada", valor: ent, paga: !!pagas["0"] }, base));
   for (let i = 1; i <= c.parcelas; i++) {
-    out.push(Object.assign({ venc: addMonths(c.primeiroVencimento, i - 1), parcela: "Parcela " + (i + antes) + "/" + (c.parcelas + antes), valor: v, paga: !!pagas[String(i)] }, base));
+    out.push(Object.assign({ venc: addMonths(c.primeiroVencimento, i - 1), parcela: "Parcela " + (i + antes) + "/" + (c.parcelas + antes), valor: Number((c.valores || [])[i - 1]) || v, paga: !!pagas[String(i)] }, base));
   }
   return out;
 }

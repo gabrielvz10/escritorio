@@ -148,6 +148,18 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
 .resumo { background: var(--accent-soft); color: var(--ink); border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; line-height: 1.6; }
 .resumo:empty { display: none; }
 .resumo.bad { background: var(--bad-soft); color: var(--bad); }
+.link-p { align-self: flex-start; border: 0; background: none; padding: 6px 0; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.p-lista { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; padding: 4px; margin: -4px; }
+.p-linha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 12px; align-items: center; }
+.p-linha > div { display: flex; flex-direction: column; }
+.p-linha label { font-size: 0.88rem; font-weight: 600; }
+.p-linha input { text-align: right; font-variant-numeric: tabular-nums; }
+.p-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-soma { font-size: 0.88rem; font-weight: 600; }
+.p-soma.certo { color: var(--ok); }
+.p-soma.errado { color: var(--bad); }
+#btn-ajustar { align-self: flex-start; }
+[hidden] { display: none !important; }
 .money-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.88rem; }
 .money-line b { font-family: var(--f-num); font-weight: 500; font-variant-numeric: tabular-nums; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -327,6 +339,15 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
       <div class="field"><label for="f-valor">Valor de cada parcela (R$)</label><input id="f-valor" inputmode="decimal" placeholder="500,00"></div>
       <div class="field"><label for="f-parcelas">Parcelas que faltam pagar</label><input id="f-parcelas" class="readout" readonly tabindex="-1" aria-readonly="true" placeholder="—"><span class="hint">Calculado pelo valor da parcela.</span></div>
     </div>
+    <button type="button" class="link-p" id="btn-escolher" hidden>Escolher o valor de cada parcela</button>
+    <fieldset class="entrada" id="f-escolher" hidden>
+      <legend>Valor de cada parcela</legend>
+      <div class="p-lista" id="f-lista"></div>
+      <div class="p-botoes"><button type="button" class="small" id="btn-mais">+ Parcela</button><button type="button" class="small" id="btn-menos">Tirar a última</button></div>
+      <div class="p-soma" id="f-soma" aria-live="polite"></div>
+      <button type="button" class="small" id="btn-ajustar" hidden>Acertar na última parcela</button>
+      <button type="button" class="link-p" id="btn-automatico">Voltar a dividir sozinho</button>
+    </fieldset>
     <div class="field"><label for="f-data">Vencimento da próxima parcela</label><input id="f-data" type="date"><span class="hint" id="dia-hint">As seguintes vencem no mesmo dia, todo mês.</span></div>
     <div class="resumo num" id="f-resumo" aria-live="polite"></div>
     <div class="field"><label for="f-obs">Observação</label><textarea id="f-obs" placeholder="Ex.: paga por Pix, combinou desconto…"></textarea></div>
@@ -396,9 +417,17 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     for (let i = 1; i <= c.parcelas; i++) {
       const venc = addMonths(c.primeiroVencimento, i - 1);
       const paga = pagas[String(i)] || null;
-      out.push({ n: i, venc, paga, st: status(venc, paga), valor: Number(c.valorParcela) || 0, c });
+      out.push({ n: i, venc, paga, st: status(venc, paga), valor: valorDaParcela(c, i), c });
     }
     return out;
+  }
+  // "valores" exists only when the installments are not all the same: one value for each, in order.
+  function valorDaParcela(c, i) { const v = Array.isArray(c.valores) ? Number(c.valores[i - 1]) : NaN; return v > 0 ? v : Number(c.valorParcela) || 0; }
+  // "3x de R$ 300,00 + 1x de R$ 100,00", or only the count when there are too many different values.
+  function resumoParcelas(lista) {
+    const g = [];
+    lista.forEach((v) => { const u = g[g.length - 1]; if (u && u.v === v) u.n++; else g.push({ v, n: 1 }); });
+    return g.length > 3 ? lista.length + " parcelas de valores diferentes" : g.map((x) => x.n + "x de " + money(x.v)).join(" + ");
   }
   // Installments paid before the contract was registered: valorJaPago / valorParcela.
   function anterioresDe(c) { const j = Number(c.valorJaPago) || 0, v = Number(c.valorParcela) || 0; return j > 0 && v > 0 ? Math.round(j / v) : 0; }
@@ -565,7 +594,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     right.style.textAlign = "right";
     right.appendChild(el("div", "num", money(c.valorTotal)));
     const ent = Number(c.valorEntrada) || 0;
-    right.appendChild(el("div", "c-sub", (ent > 0 ? "Entrada " + money(ent) + " + " : "") + totalParc(c) + "x de " + money(c.valorParcela)));
+    right.appendChild(el("div", "c-sub", (ent > 0 ? "Entrada " + money(ent) + " + " : "") + resumoParcelas([...Array(anterioresDe(c)).fill(Number(c.valorParcela) || 0), ...Array.from({ length: c.parcelas }, (_, i) => valorDaParcela(c, i + 1))])));
     top.append(left, right);
     card.appendChild(top);
 
@@ -678,10 +707,13 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     $("f-entrada").value = c && Number(c.valorEntrada) > 0 ? moneyInput(c.valorEntrada) : "";
     $("f-entrada-data").value = c ? (c.dataEntrada || "") : todayIso();
     $("f-entrada-paga").checked = c ? !!(c.pagas && c.pagas["0"]) : false;
-    $("f-parcelas").value = c ? c.parcelas : "";
     $("f-valor").value = c ? moneyInput(c.valorParcela) : "";
     $("f-data").value = c ? c.primeiroVencimento : addMonths(todayIso(), 1);
     $("f-obs").value = c ? (c.observacao || "") : "";
+    // Opens as it was saved: the list shows by itself when someone chose the values.
+    parcelas = c ? Array.from({ length: c.parcelas }, (_, i) => ({ v: valorDaParcela(c, i + 1), t: moneyInput(valorDaParcela(c, i + 1)) })) : [];
+    escolhendo = !!c && Array.isArray(c.valores) && JSON.stringify(parcelas.map((p) => p.v)) !== JSON.stringify(automatico());
+    contar(); mostrarParcelas();
     $("form-err").hidden = true;
     updateDiaHint();
     updateResumo();
@@ -691,29 +723,67 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
 
   const moneyOr0 = (id) => { const v = parseMoney($(id).value); return v > 0 ? v : 0; };
   function restante() { return parseMoney($("f-total").value) - moneyOr0("f-entrada") - moneyOr0("f-japago"); }
-  function recalc() {
-    // The count is read-only: always derived from what is left divided by the installment value.
-    const r = restante(), v = parseMoney($("f-valor").value);
-    $("f-parcelas").value = r > 0 && v > 0 ? Math.min(120, Math.max(1, Math.ceil(r / v - 0.001))) : "";
-    updateResumo();
+  // The installments of the form: { v: value, t: text typed }. By itself the app splits what is left by the installment value and the last one takes the remainder.
+  let parcelas = [], escolhendo = false;
+  const MAXIMO = 120, cent = (x) => Math.round(x * 100) / 100;
+  function automatico() {
+    const r = cent(restante()), v = cent(parseMoney($("f-valor").value));
+    if (!(r > 0 && v > 0)) return [];
+    const n = Math.max(1, Math.ceil(r / v - 0.001)); if (n > MAXIMO) return Array(MAXIMO + 1).fill(v);
+    return Array.from({ length: n }, (_, i) => (i < n - 1 ? v : cent(r - v * (n - 1))));
   }
+  const dividir = () => { parcelas = automatico().map((v) => ({ v, t: moneyInput(v) })); };
+  const contar = () => { $("f-parcelas").value = parcelas.length ? parcelas.length : ""; };
+  const somaParcelas = () => cent(parcelas.reduce((s, p) => s + (p.v > 0 ? p.v : 0), 0));
+  function recalc(ev) {
+    // Whoever is choosing each value keeps what was typed; only a new installment value splits everything again.
+    if (!escolhendo || (ev && ev.target.id === "f-valor")) { dividir(); mostrarParcelas(); }
+    else situacaoParcelas();
+    contar(); updateResumo();
+  }
+  function mostrarParcelas() {
+    const pode = parcelas.length > 0 && parcelas.length <= MAXIMO, box = $("f-lista");
+    $("btn-escolher").hidden = !pode || escolhendo; $("f-escolher").hidden = !pode || !escolhendo;
+    box.replaceChildren(); if (!pode || !escolhendo) return;
+    const old = editingId ? contratos.find((x) => x.id === editingId) : null, antes = anterioresDe({ valorJaPago: moneyOr0("f-japago"), valorParcela: parseMoney($("f-valor").value) }), dia = $("f-data").value;
+    parcelas.forEach((p, i) => {
+      const l = el("div", "p-linha"), t = el("div"), campo = el("input"), id = "f-p" + (i + 1), r = el("label", null, "Parcela " + (i + 1 + antes)); r.htmlFor = id;
+      t.append(r, el("span", "hint", (dia ? fmtDate(addMonths(dia, i)) : "") + (old && old.pagas && old.pagas[String(i + 1)] ? " · Paga" : "")));
+      campo.id = id; campo.inputMode = "decimal"; campo.autocomplete = "off"; campo.value = p.t;
+      campo.addEventListener("input", () => { p.t = campo.value; p.v = cent(parseMoney(campo.value)); situacaoParcelas(); updateResumo(); });
+      l.append(t, campo); box.appendChild(l);
+    });
+    const ult = old && old.pagas && old.pagas[String(parcelas.length)];
+    $("btn-menos").disabled = parcelas.length < 2 || !!ult; $("btn-mais").disabled = parcelas.length >= MAXIMO;
+    situacaoParcelas();
+  }
+  function situacaoParcelas() {
+    const d = cent(restante() - somaParcelas()), box = $("f-soma"); if (!escolhendo) return;
+    box.className = "p-soma " + (d === 0 ? "certo" : "errado");
+    box.textContent = d === 0 ? "A soma fecha certinho: " + money(somaParcelas()) : d > 0 ? "Ainda falta " + money(d) + " para fechar o valor." : "Passou " + money(-d) + " do valor.";
+    const u = parcelas[parcelas.length - 1], old = editingId ? contratos.find((x) => x.id === editingId) : null;
+    $("btn-ajustar").hidden = d === 0 || !u || !(cent((u.v > 0 ? u.v : 0) + d) > 0) || !!(old && old.pagas && old.pagas[String(parcelas.length)]);
+  }
+  $("btn-escolher").addEventListener("click", () => { escolhendo = true; mostrarParcelas(); updateResumo(); $("f-p1").focus(); });
+  $("btn-automatico").addEventListener("click", () => { escolhendo = false; dividir(); contar(); mostrarParcelas(); updateResumo(); });
+  $("btn-mais").addEventListener("click", () => { const d = cent(restante() - somaParcelas()); parcelas.push(d > 0 ? { v: d, t: moneyInput(d) } : { v: NaN, t: "" }); contar(); mostrarParcelas(); updateResumo(); const c = $("f-p" + parcelas.length); c.focus(); });
+  $("btn-menos").addEventListener("click", () => { parcelas.pop(); contar(); mostrarParcelas(); updateResumo(); });
+  $("btn-ajustar").addEventListener("click", () => { const u = parcelas[parcelas.length - 1]; u.v = cent((u.v > 0 ? u.v : 0) + restante() - somaParcelas()); u.t = moneyInput(u.v); mostrarParcelas(); updateResumo(); });
   function updateResumo() {
+    $("form-err").hidden = true; // an old warning does not stay after something changed
     const box = $("f-resumo");
     const t = parseMoney($("f-total").value);
     box.classList.remove("bad");
     if (!(t > 0)) { box.textContent = ""; return; }
     const ent = moneyOr0("f-entrada"), ja = moneyOr0("f-japago");
     const r = t - ent - ja;
-    const n = Math.floor(Number($("f-parcelas").value)) || 0, v = parseMoney($("f-valor").value) || 0;
+    const n = parcelas.length, v = parseMoney($("f-valor").value) || 0;
     let txt = "Total " + money(t);
     if (ent) txt += " − entrada " + money(ent);
     if (ja) txt += " − já pago " + money(ja);
     txt += " = " + money(r) + " para parcelar";
     if (r < 0) { box.textContent = "A entrada e o valor já pago passam do valor total."; box.classList.add("bad"); return; }
-    if (n >= 1 && v > 0) {
-      txt += "\n" + n + "x de " + money(v) + " = " + money(n * v);
-      if (Math.abs(n * v - r) >= 0.05) txt += " (não fecha exato: diferença de " + money(n * v - r) + ")";
-    }
+    if (n >= 1 && n <= MAXIMO && parcelas.every((p) => p.v > 0)) txt += "\n" + resumoParcelas(parcelas.map((p) => p.v)) + " = " + money(somaParcelas()) + (cent(somaParcelas() - r) > 0 ? " (passa " + money(somaParcelas() - r) + " do valor)" : cent(r - somaParcelas()) > 0 ? " (falta " + money(r - somaParcelas()) + " para fechar)" : "");
     const pagoAgora = ja + ($("f-entrada-paga").checked ? ent : 0);
     txt += "\nJá pago: " + money(pagoAgora) + " · Falta: " + money(t - pagoAgora);
     if (ja > 0 && v > 0) { const a = Math.round(ja / v); txt += "\nParcelas já pagas: " + a + " · Total de parcelas: " + (a + n); }
@@ -727,7 +797,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
   ["f-total", "f-entrada", "f-japago"].forEach((id) => $(id).addEventListener("input", recalc));
   $("f-valor").addEventListener("input", recalc);
   $("f-entrada-paga").addEventListener("change", updateResumo);
-  $("f-data").addEventListener("input", updateDiaHint);
+  $("f-data").addEventListener("input", () => { updateDiaHint(); mostrarParcelas(); });
   $("btn-new").addEventListener("click", () => openForm(null));
   $("btn-cancel").addEventListener("click", () => dlg.close());
 
@@ -736,7 +806,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     const err = (m) => { $("form-err").textContent = m; $("form-err").hidden = false; };
     const cliente = $("f-cliente").value.trim();
     const total = parseMoney($("f-total").value);
-    const n = Math.floor(Number($("f-parcelas").value));
+    const n = parcelas.length;
     const valor = parseMoney($("f-valor").value);
     const data = $("f-data").value;
     if (!cliente) return err("Informe o nome do cliente.");
@@ -748,7 +818,10 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     if (entrada > 0 && !/^\d{4}-\d{2}-\d{2}$/.test(dataEntrada)) return err("Escolha a data da entrada.");
     if (!(valor > 0)) return err("Informe o valor de cada parcela.");
     if (!(n >= 1)) return err("Não sobra nada para parcelar. Confira o total, a entrada e o valor já pago.");
-    if (n > 120) return err("Daria mais de 120 parcelas. Aumente o valor de cada parcela.");
+    if (n > MAXIMO) return err("Daria mais de 120 parcelas. Aumente o valor de cada parcela.");
+    const vazia = parcelas.findIndex((p) => !(p.v > 0)); if (vazia >= 0) { $("f-p" + (vazia + 1)).focus(); return err("Escreva o valor de cada parcela da lista."); }
+    const difere = cent(restante() - somaParcelas());
+    if (difere !== 0 && (escolhendo || !editingId)) return err(difere > 0 ? "As parcelas somam menos que o valor. Ainda falta " + money(difere) + "." : "As parcelas somam mais que o valor. Passou " + money(-difere) + ".");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return err("Escolha o vencimento da próxima parcela.");
     if (!db) return err("Sem conexão com o banco de dados. Entre com a sua conta Google.");
     const old = editingId ? contratos.find((x) => x.id === editingId) : null;
@@ -762,6 +835,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
       valorTotal: r2(total), valorEntrada: r2(entrada), dataEntrada: entrada > 0 ? dataEntrada : "",
       valorJaPago: r2(jaPago), parcelas: n, valorParcela: r2(valor),
       primeiroVencimento: data, observacao: $("f-obs").value.trim(), pagas,
+      ...(parcelas.some((p) => p.v !== r2(valor)) && { valores: parcelas.map((p) => p.v) }),
       criadoEm: old && old.criadoEm ? old.criadoEm : new Date().toISOString(),
     };
     $("btn-save").disabled = true;
