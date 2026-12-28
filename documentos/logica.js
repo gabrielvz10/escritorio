@@ -68,7 +68,7 @@
   function lerValor(txt) {
     let t = String(txt || "").replace(/[R$\s]/g, "");
     if (!t) return NaN;
-    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    if (t.includes(",")) t = /^[\d.]*,\d{0,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : "?";
     else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
     const n = Number(t);
     return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : NaN;

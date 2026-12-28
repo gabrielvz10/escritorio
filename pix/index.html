@@ -193,7 +193,7 @@ const ler = (k, d) => { try { const v = localStorage.getItem(k); return v == nul
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 let toastT = null;
 function toast(m) { $("toast").textContent = m; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => ($("toast").hidden = true), 2800); }
-function lerValor(t) { t = String(t || "").replace(/[R$\s]/g, ""); if (!t) return 0; if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); return Math.round(Number(t) * 100) / 100; }
+function lerValor(t) { t = String(t || "").replace(/[R$\s]/g, ""); if (!t) return 0; if (t.includes(",")) t = /^[\d.]*,\d{0,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : "?"; else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); return Math.round(Number(t) * 100) / 100; }
 const ROTULO = { cpf: "CPF", cnpj: "CNPJ", tel: "Celular", email: "E-mail", aleatoria: "Chave aleatória" };
 
 // Other Pix keys someone added stay on this device; the office Pix is always first and selected on opening.

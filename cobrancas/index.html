@@ -396,7 +396,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
   function parseMoney(s) {
     s = String(s || "").replace(/[R$\s]/g, "");
     if (!s) return NaN;
-    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    if (s.includes(",")) s = /^[\d.]*,\d{0,2}$/.test(s) ? s.replace(/\./g, "").replace(",", ".") : "?"; else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
     return Number(s);
   }
   function moneyInput(v) { return (Math.round(v * 100) / 100).toFixed(2).replace(".", ","); }
@@ -823,6 +823,7 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
     const dataEntrada = $("f-entrada-data").value;
     const entradaPaga = $("f-entrada-paga").checked;
     if (!(total > 0)) return err("Informe o valor total, por exemplo 10.000,00.");
+    for (const [id, q] of [["f-entrada", "O valor da entrada"], ["f-japago", "O valor já pago"]]) if (String($(id).value).trim() && isNaN(parseMoney($(id).value))) { $(id).focus(); return err(q + " não ficou certo. Escreva assim: 1.500,00"); }
     if (entrada + jaPago > total + 0.001) return err("A entrada e o valor já pago passam do valor total.");
     if (entrada > 0 && !/^\d{4}-\d{2}-\d{2}$/.test(dataEntrada)) return err("Escolha a data da entrada.");
     if (!(cent(restante()) > 0)) return err("Não sobra nada para parcelar. Confira o total, a entrada e o valor já pago.");
