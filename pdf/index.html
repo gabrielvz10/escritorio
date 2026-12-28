@@ -184,7 +184,7 @@ async function adicionar(arquivos) {
         const bytes = new Uint8Array(await f.arrayBuffer());
         if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) { recado = bytes[0] === 0xd0 ? "Este Word é do formato antigo (.doc) ou está com senha. Abra no Word, escolha Salvar como, Documento do Word (.docx), sem senha, e tente de novo." : "Este arquivo não é um Word (.docx)."; continue; }
         $("abrindo").textContent = "Abrindo o Word…"; $("abrindo").hidden = false; await new Promise((ok) => setTimeout(ok, 30));
-        let modulo; try { modulo = await import("./word/word-pdf.js"); } catch (e) { console.error(e); recado = "Não deu para carregar o leitor de Word. Confira a internet e tente de novo."; continue; }
+        let modulo; try { modulo = await import("./word/word-pdf.js?v=2"); } catch (e) { console.error(e); recado = "Não deu para carregar o leitor de Word. Confira a internet e tente de novo."; continue; }
         const r = await modulo.wordParaPdf(bytes, f.name || "documento.docx");
         itens.push({ id: ++seq, tipo: "pdf", word: true, avisos: r.avisos, nome: f.name || "documento.docx", bytes: r.bytes, paginas: r.paginas, rot: 0 });
         if (!$("f-nome").value.trim() && itens.length === 1) $("f-nome").value = (f.name || "").replace(/\.docx?$/i, "");

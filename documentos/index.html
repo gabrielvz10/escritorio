@@ -219,7 +219,7 @@ textarea { resize: vertical; min-height: 70px; }
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="logica.js?v=5"></script>
+<script src="logica.js?v=6"></script>
 <script src="catalogo.js?v=4"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -247,7 +247,11 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 let toastT = null;
 function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3500); }
 const hoje = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-const maiusc = (t) => String(t || "").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR");
+const limpa = (t) => String(t || "").replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[^\P{C}\n]+/gu, "").trim(); // text copied from a PDF brings signs that nobody sees and that Word refuses
+const maiusc = (t) => limpa(t).replace(/\s+/g, " ").toLocaleUpperCase("pt-BR");
+const formatarProcesso = (t) => { const s = limpa(t), n = L.soDigitos(s); return n.length === 20 ? n.replace(/^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$/, "$1-$2.$3.$4.$5.$6") : s; };
+const lerValor = (t) => { const n = L.lerValor(t); return n < 1e12 ? n : NaN; };
+const anoCerto = (v) => /^(19|20|21)\d\d-/.test(v || "");
 
 let usuario = null, estadoAtual = "ES", disponiveis = {};
 const cacheModelo = {};
@@ -378,12 +382,16 @@ function abrirModelo(m) {
   $("sheet").hidden = false; document.body.style.overflow = "hidden";
   $("acoes-msg").className = "msg"; $("acoes-msg").textContent = "Preencha os campos. A prévia se atualiza sozinha.";
   atualizarPrevia();
-  abrirArquivosModelo(m.id, estado.id).then((a) => { if (atual && atual.modelo === m) { atual.arquivos = a; atualizarPrevia(); } })
-    .catch((e) => { if (atual && atual.modelo === m) { $("previa").replaceChildren(el("p", null, "Este modelo ainda não foi enviado ao sistema. Um responsável precisa usar \"Atualizar modelos\" no menu ⋯.")); } });
+  const este = atual; // the same model may have been closed and opened again in another state
+  abrirArquivosModelo(m.id, estado.id).then((a) => { if (atual === este) { atual.arquivos = a; atualizarPrevia(); } })
+    .catch((e) => { console.error(e); if (atual === este) { $("previa").replaceChildren(el("p", null, disponiveis[m.id] ? "Não consegui carregar o modelo. Confira a internet, volte e abra de novo." : "Este modelo ainda não foi enviado ao sistema. Um responsável precisa usar \"Atualizar modelos\" no menu ⋯.")); } });
   setTimeout(() => { const f = $("form").querySelector("input, textarea"); if (f && window.innerWidth > 900) f.focus(); }, 50);
 }
 function fecharModelo() { $("sheet").hidden = true; document.body.style.overflow = ""; atual = null; }
-$("btn-voltar").addEventListener("click", fecharModelo);
+// One wrong tap on the arrow would throw away everything typed: the first one only asks.
+let perguntou = 0; const voltaNormal = () => { clearTimeout(perguntou); perguntou = 0; $("btn-voltar").textContent = "←"; $("btn-voltar").setAttribute("aria-label", "Voltar"); };
+$("btn-voltar").addEventListener("click", () => { if (atual && atual.escreveu && !perguntou) { $("btn-voltar").textContent = "Sair sem baixar?"; $("btn-voltar").removeAttribute("aria-label"); perguntou = setTimeout(voltaNormal, 4000); return; } fecharModelo(); voltaNormal(); });
+$("form").addEventListener("input", () => { if (atual) atual.escreveu = true; });
 
 function campoInput(c, attrs) {
   const i = el(c.tipo === "endereco" ? "textarea" : "input");
@@ -391,11 +399,12 @@ function campoInput(c, attrs) {
   if (c.tipo === "endereco") i.rows = 2;
   i.value = atual.valores[c.id] || "";
   i.addEventListener("input", () => { atual.valores[c.id] = i.value; atualizarPrevia(); });
-  i.addEventListener("blur", () => { atual.tocados.add(c.id); formatarAoSair(c, i); validarCampo(c); atualizarPrevia(); });
+  i.addEventListener("blur", () => { if (!atual) return; atual.tocados.add(c.id); formatarAoSair(c, i); validarCampo(c); atualizarPrevia(); });
   return i;
 }
 function formatarAoSair(c, i) {
   if (c.tipo === "cpf" && L.soDigitos(i.value).length === 11) i.value = L.formatarCpf(i.value);
+  if (c.tipo === "processo") i.value = formatarProcesso(i.value);
   if (c.tipo === "telefone") i.value = L.formatarTelefone(i.value);
   if (c.tipo === "valor") { const v = L.lerValor(i.value); if (!isNaN(v)) i.value = L.reais(v).replace("R$ ", ""); }
   atual.valores[c.id] = i.value;
@@ -457,7 +466,7 @@ function montarNomes(c, f) {
       const i = el("input"); i.value = v; i.autocomplete = "off"; i.autocapitalize = "characters"; i.id = k === 0 ? "f-" + c.id : "";
       i.placeholder = k === 0 ? "Nome completo" : "Nome do próximo custodiado";
       i.addEventListener("input", () => { atual.valores[c.id][k] = i.value; atualizarPrevia(); });
-      i.addEventListener("blur", () => { atual.tocados.add(c.id); validarCampo(c); });
+      i.addEventListener("blur", () => { if (!atual) return; atual.tocados.add(c.id); validarCampo(c); });
       linha.appendChild(i);
       if (atual.valores[c.id].length > 1) {
         const x = el("button", null, "Tirar"); x.type = "button";
@@ -488,7 +497,7 @@ function montarPagamento(c, f) {
     if (tipo === "date") i.type = "date"; else { i.inputMode = tipo === "num" ? "numeric" : "decimal"; if (ph) i.placeholder = ph; }
     i.value = v[chave] || "";
     i.addEventListener("input", () => { v[chave] = i.value; atualizarFrase(); atualizarPrevia(); });
-    i.addEventListener("blur", () => { atual.tocados.add(c.id); if (tipo === "money") { const n = L.lerValor(i.value); if (!isNaN(n)) { i.value = L.reais(n).replace("R$ ", ""); v[chave] = i.value; } } validarCampo(c); });
+    i.addEventListener("blur", () => { if (!atual) return; atual.tocados.add(c.id); if (tipo === "money") { const n = L.lerValor(i.value); if (!isNaN(n)) { i.value = L.reais(n).replace("R$ ", ""); v[chave] = i.value; } } validarCampo(c); });
     w.append(lab, i); return w;
   };
   const desenhar = () => {
@@ -523,20 +532,20 @@ function montarPagamento(c, f) {
 }
 // Payment sentence from the form, or why it can't be written yet.
 function fraseOuErro() {
-  const v = atual.valores.pagamento, valor = L.lerValor(atual.valores.valor);
+  const v = atual.valores.pagamento, valor = lerValor(atual.valores.valor);
   if (!v) return { erro: "" };
-  if (v.forma === "livre") return (v.texto || "").trim() ? { frase: v.texto.trim() } : { erro: "Escreva como vai ser pago." };
+  if (v.forma === "livre") return (v.texto || "").trim() ? { frase: limpa(v.texto) } : { erro: "Escreva como vai ser pago." };
   if (isNaN(valor)) return { erro: "Preencha o valor do contrato para montar a frase." };
   if (v.forma === "exito") return { frase: L.frasePagamento({ forma: "exito", valor }) };
-  if (v.forma === "avista") return v.dataPagamento ? { frase: L.frasePagamento({ forma: "avista", valor, dataPagamento: v.dataPagamento, direto: atual.modelo.avistaDireto }) } : { erro: "Escolha a data do pagamento." };
+  if (v.forma === "avista") return anoCerto(v.dataPagamento) ? { frase: L.frasePagamento({ forma: "avista", valor, dataPagamento: v.dataPagamento, direto: atual.modelo.avistaDireto }) } : { erro: "Escolha a data do pagamento." };
   const n = Math.floor(Number(v.parcelas));
   if (!(n >= 1 && n <= 120)) return { erro: "Informe o número de parcelas." };
-  if (!v.primeiroVencimento) return { erro: "Escolha a data do 1º vencimento." };
+  if (!anoCerto(v.primeiroVencimento)) return { erro: "Escolha a data do 1º vencimento." };
   if (v.forma === "parcelado") return { frase: L.frasePagamento({ forma: "parcelado", valor, parcelas: n, primeiroVencimento: v.primeiroVencimento }) };
-  const entrada = L.lerValor(v.entrada);
+  const entrada = lerValor(v.entrada);
   if (isNaN(entrada)) return { erro: "Informe o valor da entrada." };
   if (entrada >= valor) return { erro: "A entrada precisa ser menor que o valor total." };
-  if (!v.dataEntrada) return { erro: "Escolha a data da entrada." };
+  if (!anoCerto(v.dataEntrada)) return { erro: "Escolha a data da entrada." };
   return { frase: L.frasePagamento({ forma: "entrada", valor, entrada, dataEntrada: v.dataEntrada, parcelas: n, primeiroVencimento: v.primeiroVencimento }) };
 }
 
@@ -549,8 +558,10 @@ function erroDe(c) {
   const s = String(v || "").trim();
   if (!s) return c.opcional ? "" : "Preencha este campo.";
   if (c.tipo === "cpf" && !L.cpfValido(s)) return "Este CPF não é válido. Confira os números.";
-  if (c.tipo === "telefone" && L.soDigitos(s).length < 10) return "Informe o celular com DDD.";
+  if (c.tipo === "telefone" && ![10, 11].includes(L.soDigitos(L.formatarTelefone(s)).length)) return "Informe o celular com DDD.";
   if (c.tipo === "valor" && isNaN(L.lerValor(s))) return "Escreva o valor assim: 2.000,00";
+  if (c.tipo === "valor" && L.lerValor(s) >= 1e12) return "Esse valor é alto demais. Confira.";
+  if (c.tipo === "data" && !anoCerto(s)) return "Confira o ano: ele tem 4 números.";
   if (c.tipo === "nome" && s.split(/\s+/).length < 2) return "Informe o nome completo.";
   return "";
 }
@@ -575,12 +586,13 @@ function dadosDoDocumento() {
     if (c.tipo === "nome") d[c.id] = maiusc(x);
     else if (c.tipo === "cpf") d[c.id] = L.soDigitos(x).length === 11 ? L.formatarCpf(x) : String(x || "").trim();
     else if (c.tipo === "telefone") d[c.id] = L.formatarTelefone(x);
-    else if (c.tipo === "valor") { const n = L.lerValor(x); d[c.id] = isNaN(n) ? "" : L.reaisCompleto(n); }
+    else if (c.tipo === "valor") { const n = lerValor(x); d[c.id] = isNaN(n) ? "" : L.reaisCompleto(n); }
     else if (c.tipo === "data") d[c.id] = x ? L.dataCurta(x) : "";
     else if (c.tipo === "nomes") d[c.id] = L.listaNomes(x.map(maiusc));
     else if (c.tipo === "pagamento") d[c.id] = fraseOuErro().frase || "";
     else if (c.tipo === "genero") d[c.id] = x;
-    else d[c.id] = String(x || "").trim();
+    else if (c.tipo === "processo") d[c.id] = formatarProcesso(x);
+    else d[c.id] = limpa(x).replace(/([,;.])?[ ]*\n\s*/g, (m, p) => (p || ",") + " "); // an address typed in several lines goes in one
   }));
   if (v.data) d.data_extenso = L.dataExtenso(v.data);
   // words that agree with each person's gender (only when chosen, so the preview shows what is missing)
@@ -694,21 +706,21 @@ async function gerar(tipo) {
   const btn = $(tipo === "pdf" ? "btn-pdf" : "btn-word"); const rot = btn.textContent;
   btn.disabled = true; btn.textContent = "Gerando…"; msg.className = "msg"; msg.textContent = "Montando o documento…";
   try {
-    const d = dadosDoDocumento(); d.__titulo = atual.modelo.titulo;
+    const d = dadosDoDocumento(), arquivos = atual.arquivos, nome = nomeArquivo(tipo === "pdf" ? "pdf" : "docx"), este = atual; d.__titulo = atual.modelo.titulo; // kept now: the person may go back while it is made
     if (tipo === "word") {
       await carregarScript(LIB.pizzip); await carregarScript(LIB.docxtemplater);
-      const zip = new PizZip(atual.arquivos.docx, { base64: true });
+      const zip = new PizZip(arquivos.docx, { base64: true });
       const xml = zip.file("word/document.xml");
       if (xml) zip.file("word/document.xml", alinharRecuosWord(xml.asText()));
       const docx = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => "" });
       docx.render(d);
-      baixar(docx.getZip().generate({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), nomeArquivo("docx"));
+      baixar(docx.getZip().generate({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), nome);
     } else {
       await carregarScript(LIB.pdfmake); await carregarScript(LIB.pdf);
-      const blob = await PdfModelo.gerarPdf(atual.arquivos.layout, d, atual.arquivos.fundos, atual.arquivos.layout.area);
-      baixar(blob, nomeArquivo("pdf"));
+      const blob = await PdfModelo.gerarPdf(arquivos.layout, d, arquivos.fundos, arquivos.layout.area);
+      baixar(blob, nome);
     }
-    msg.textContent = (tipo === "pdf" ? "PDF" : "Word") + " baixado: " + nomeArquivo(tipo === "pdf" ? "pdf" : "docx");
+    este.escreveu = false; if (atual === este) msg.textContent = (tipo === "pdf" ? "PDF" : "Word") + " baixado: " + nome;
   } catch (e) {
     console.error(e);
     msg.className = "msg bad"; msg.textContent = "Não consegui gerar o documento. Verifique a internet e tente de novo.";

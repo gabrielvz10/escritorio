@@ -1,6 +1,6 @@
 // Turns the pages drawn by word.js into a PDF: every word goes exactly where the screen shows it, as real text.
 import { arquivoFonte, SIMBOLOS } from "./word.js";
-const guardadas = {}, baixa = (u) => (guardadas[u] = guardadas[u] || fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }));
+const guardadas = {}, baixa = (u) => (guardadas[u] = guardadas[u] || fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).catch((e) => { delete guardadas[u]; throw e; })); // the internet fell: the next click tries again
 export async function gerarPdf(folhas, titulo, autor, avisos = new Set()) {
   const { PDFDocument, rgb, LineCapStyle } = window.PDFLib, pdf = await PDFDocument.create(), K = .75, fontes = {}, imgs = {}; pdf.registerFontkit(window.fontkit); pdf.setTitle(titulo); pdf.setAuthor(autor || ""); pdf.setLanguage("pt-BR");
   const cor = (c) => { const m = (c.match(/[\d.]+/g) || []).map(Number); return m.length > 3 && m[3] === 0 ? null : { c: rgb(m[0] / 255, m[1] / 255, m[2] / 255), o: m[3] ?? 1 }; };

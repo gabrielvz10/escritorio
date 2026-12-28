@@ -96,7 +96,7 @@
     return c.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
   }
   function formatarTelefone(t) {
-    const c = soDigitos(t);
+    const c = soDigitos(t).replace(/^55(?=\d{10,11}$)/, ""); // copied from WhatsApp, with the +55
     if (c.length === 11) return "(" + c.slice(0, 2) + ") " + c.slice(2, 7) + "-" + c.slice(7);
     if (c.length === 10) return "(" + c.slice(0, 2) + ") " + c.slice(2, 6) + "-" + c.slice(6);
     return String(t || "").trim();
@@ -109,17 +109,18 @@
     if (p.forma === "exito") return "O valor de " + total + " será devido somente em caso de êxito na obtenção da quebra da fiança por meio de Habeas Corpus (HC), devendo o pagamento ser realizado integralmente após a obtenção do resultado favorável.";
     if (p.forma === "avista" && p.direto) return "O valor de " + total + " será pago no dia " + dataCurta(p.dataPagamento) + ".";
     if (p.forma === "avista") return "O valor total é de " + total + ", com pagamento previsto para o dia " + dataCurta(p.dataPagamento) + ".";
-    const n = Number(p.parcelas);
+    const n = Number(p.parcelas), feminino = numeroExtenso(n).replace(/\bum$/, "uma").replace(/\bdois$/, "duas"); // "duas parcelas"
+    const emParcelas = (cada) => (n === 1 ? "1 (uma) parcela de " + reaisCompleto(cada) + ", com vencimento em " + dataCurta(p.primeiroVencimento) + "." : n + " (" + feminino + ") parcelas mensais e sucessivas de " + reaisCompleto(cada) + " cada, " + vence + ".");
     const diaVenc = Number(p.primeiroVencimento.split("-")[2]);
     const vence = "com vencimento todo dia " + pad(diaVenc) + " (" + numeroExtenso(diaVenc) + ") de cada mês, iniciando-se em " + dataCurta(p.primeiroVencimento) + " e continuando nos meses subsequentes";
     if (p.forma === "parcelado") {
       const parcela = Math.round((p.valor / n) * 100) / 100;
-      return "O valor total é de " + total + ", a ser pago em " + n + " (" + numeroExtenso(n) + ") parcelas mensais e sucessivas de " + reaisCompleto(parcela) + " cada, " + vence + ".";
+      return "O valor total é de " + total + ", a ser pago em " + emParcelas(parcela);
     }
     // entrada + parcelas
     const resto = Math.round((p.valor - p.entrada) * 100) / 100;
     const parcela = Math.round((resto / n) * 100) / 100;
-    return "O valor total é de " + total + ", sendo " + reaisCompleto(p.entrada) + " de entrada, com pagamento previsto para o dia " + dataCurta(p.dataEntrada) + ", e o restante em " + n + " (" + numeroExtenso(n) + ") parcelas mensais e sucessivas de " + reaisCompleto(parcela) + " cada, " + vence + ".";
+    return "O valor total é de " + total + ", sendo " + reaisCompleto(p.entrada) + " de entrada, com pagamento previsto para o dia " + dataCurta(p.dataEntrada) + ", e o restante em " + emParcelas(parcela);
   }
 
   // "A", "A e B", "A, B e C"
