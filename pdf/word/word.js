@@ -34,22 +34,36 @@ async function nomesDeSempre(zip) {
   for (const [a, b] of Object.entries(trocas)) for (const [x, y] of [[a, b], [nr(a), nr(b)]]) if (zip.file(x)) { zip.file(y, await zip.file(x).async("uint8array")); zip.remove(x); }
   const ct = await ler("[Content_Types].xml"); for (const e of kids(ct && ct.documentElement)) { const p = String(at(e, "PartName") || "").slice(1); if (trocas[p]) e.setAttribute("PartName", "/" + trocas[p]); } if (ct) grava("[Content_Types].xml", ct);
 }
+// "Strict Open XML" files use other addresses for the same things, and a few programs write in UTF-16. Both become the usual kind.
+async function jeitoComum(zip) {
+  await Promise.all(Object.keys(zip.files).filter((n) => /\.(xml|rels)$/i.test(n)).map(async (n) => { const b = await zip.file(n).async("uint8array"), u = (b[0] === 0xff && b[1] === 0xfe) ? "utf-16le" : (b[0] === 0xfe && b[1] === 0xff) ? "utf-16be" : ""; const s = new TextDecoder(u || "utf-8").decode(b); if (!u && !s.includes("purl.oclc.org/ooxml/")) return;
+    zip.file(n, s.replace(/^(<\?xml[^>]*encoding=["'])[^"']+/i, "$1UTF-8").replace(/http:\/\/purl\.oclc\.org\/ooxml\/(\w+)\//g, "http://schemas.openxmlformats.org/$1/2006/").replace(/\/extendedProperties"/g, '/extended-properties"').replace(/\/customProperties"/g, '/custom-properties"').replace(/\s\w+:conformance="strict"/, "")); }));
+}
+// A field of Word (a link, today's date) writes its own text again when the file is opened or printed. Where the text is now an answer, only the text stays.
+function soltarCampos(d, sai) {
+  for (const p of partes(d)) { const z = d.xml[p].documentElement, pilha = [], fora = [];
+    for (const e of [...z.getElementsByTagName("*")]) { const n = e.localName, c = pilha[pilha.length - 1];
+      if (n === "fldChar") { const t = at(e, "fldCharType"); if (t === "begin") pilha.push({ es: [e], ins: "", txt: "", fim: false }); else if (c) { c.es.push(e); if (t === "separate") c.fim = true; else { pilha.pop(); if (pilha.length) pilha[pilha.length - 1].txt += c.txt; if (sai(c.ins, c.txt)) fora.push(...c.es); } } }
+      else if (n === "instrText" && c) { c.es.push(e); c.ins += e.textContent; } else if (n === "t") for (const x of pilha) if (x.fim) x.txt += e.textContent; }
+    fora.forEach((e) => e.remove()); for (const e of fundo(z, "fldSimple")) if (sai(at(e, "instr") || "", fundo(e, "t").map((t) => t.textContent).join(""))) e.replaceWith(...e.childNodes); }
+}
 export async function abrir(bytes) {
   let zip; try { zip = await JSZip.loadAsync(bytes); } catch (e) { throw Object.assign(new Error("nao-e-word"), { code: "nao-e-word" }); }
-  await nomesDeSempre(zip); if (!zip.file("word/document.xml")) throw Object.assign(new Error("nao-e-word"), { code: "nao-e-word" });
+  await jeitoComum(zip); await nomesDeSempre(zip); if (!zip.file("word/document.xml")) throw Object.assign(new Error("nao-e-word"), { code: "nao-e-word" });
   const d = { zip, xml: {}, rels: {}, midia: {} }, ler = async (n) => { const f = zip.file(n); return f ? new DOMParser().parseFromString(await f.async("string"), "text/xml") : null; };
   const nomes = Object.keys(zip.files).filter((n) => /^word\/(document|styles|numbering|settings|header\d*|footer\d*|footnotes|endnotes|theme\/theme1)\.xml$/.test(n));
   await Promise.all(nomes.map(async (n) => { d.xml[n.slice(5, -4)] = await ler(n); }));
   for (const p of Object.keys(d.xml)) { const r = await ler("word/_rels/" + p + ".xml.rels"); d.rels[p] = Object.fromEntries(kids(r && r.documentElement).map((x) => [at(x, "Id"), { alvo: String(at(x, "Target")).replace(/^\/word\//, ""), fora: at(x, "TargetMode") === "External" }])); }
   // Word keeps a second copy of text boxes for very old versions. It would still have the old client's name in it.
   for (const p of partes(d)) for (const f of fundo(d.xml[p].documentElement, "Fallback")) f.remove();
-  for (const p of Object.keys(d.xml)) for (const t of d.xml[p] ? d.xml[p].getElementsByTagNameNS(W, "t") : []) { const n = t.textContent.normalize("NFC"); if (n !== t.textContent) t.textContent = n; } // files from a Mac keep the accent apart from the letter
+  for (const p of Object.keys(d.xml)) for (const t of d.xml[p] ? d.xml[p].getElementsByTagNameNS(W, "t") : []) { const n = t.textContent.normalize("NFC").replace(/[\u00ad\u200b\u2060\ufeff]/g, ""); if (n !== t.textContent) t.textContent = n; } // files from a Mac keep the accent apart from the letter, and text copied from a site brings signs nobody sees
+  for (const p of partes(d)) { const z = d.xml[p].documentElement; for (const e of fundo(z, "softHyphen")) e.remove(); for (const e of fundo(z, "noBreakHyphen")) { const t = d.xml[p].createElementNS(W, "w:t"); t.textContent = "-"; e.replaceWith(t); } for (const e of fundo(z, "dataBinding")) e.remove(); } // bound to a stored value, Word would write the old text back
   await limpo(d); await carregarImagens(d); return d;
 }
 const partes = (d) => Object.keys(d.xml).filter((p) => /^(document|header|footer|footnotes|endnotes)/.test(p));
 // What nobody sees on the page but goes along in the file: words crossed out in a review, comments, and links that still write to the old client.
 async function limpo(d) {
-  const abre = (e) => e.replaceWith(...e.childNodes);
+  const abre = (e) => e.replaceWith(...e.childNodes); soltarCampos(d, (i) => /^\s*HYPERLINK\s+"?(mailto|tel):/i.test(i));
   for (const p of partes(d)) { const z = d.xml[p].documentElement, todos = (n) => fundo(z, n); if (["ins", "del", "moveFrom", "moveTo"].some((n) => todos(n).length)) d.revisado = true;
     for (const l of todos("tr")) if (kid(kid(l, "trPr"), "del")) l.remove();
     const vazios = todos("p").filter((x) => kid(kid(kid(x, "pPr"), "rPr"), "del") && !kid(kid(x, "pPr"), "sectPr"));
@@ -91,7 +105,7 @@ function trocarTrecho(o, de, ate, novo) { // the first piece keeps its look; the
 }
 const LETRA = /[\p{L}\p{N}]/u;
 export function achar(d, texto) { // everywhere the same words show up, in any capitals, as whole words
-  const out = [], q = texto.toLocaleLowerCase("pt-BR"); if (!q.trim()) return out; const r = new RegExp(q.trim().split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"), "g"); // two spaces, or the kind that doesn't break the line, are still the same name
+  const out = [], q = texto.toLocaleLowerCase("pt-BR"); if (!q.trim()) return out; const r = new RegExp(q.trim().split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[-\u2010-\u2013\u2212]/g, "[-\\u2010-\\u2013\\u2212]")).join("\\s+"), "g"); // two spaces, or the kind that doesn't break the line, are still the same name
   for (const o of paragrafos(d)) { const s = o.texto.toLocaleLowerCase("pt-BR"); if (s.length !== o.texto.length) continue; for (const { 0: m, index: i } of s.matchAll(r)) { const a = s[i - 1] || " ", z = s[i + m.length] || " "; if ((LETRA.test(q[0]) && LETRA.test(a)) || (LETRA.test(q.slice(-1)) && LETRA.test(z)) || dentroDeCampo(o.texto, i)) continue; out.push({ o, de: i, ate: i + m.length }); } }
   return out;
 }
@@ -103,6 +117,7 @@ export function marcar(d, trechos, id) { // trechos: [{ o, de, ate }]. From the 
   [...trechos].sort((a, b) => b.de - a.de).forEach((x) => { const s = x.o.texto.slice(x.de, x.ate); trocarTrecho(x.o, x.de, x.ate, "⟦c" + id + (gritado(s.replace(/R\$/g, "")) ? "^" : "") + "⟧"); montar(x.o); }); return ref;
 }
 export function trocarCampos(d, f) { // f(id, capitals) gives the text, or null to leave as it is
+  soltarCampos(d, (i, t) => t.includes("⟦"));
   for (const parte of partes(d)) for (const t of [...d.xml[parte].getElementsByTagNameNS(W, "t")]) if (t.textContent.includes("⟦")) t.textContent = t.textContent.replace(TOKEN, (m, id, g) => { const v = f(Number(id), !!g); return v == null ? m : v; });
 }
 export const usados = (d) => { const m = new Map(); for (const o of paragrafos(d)) for (const x of o.texto.matchAll(TOKEN)) m.set(Number(x[1]), (m.get(Number(x[1])) || 0) + 1); return m; };
