@@ -1,22 +1,23 @@
 // Letterheads: a ready sheet sent by the office, or one put together here with its logo.
-import { el, campo, dialogo, recado } from "./comum.js?v=3";
+import { el, campo, dialogo, recado } from "./comum.js?v=4";
 import { aplicarTimbre, abrir, deTexto, mostrar } from "../../pdf/word/word.js?v=3";
 const LINHAS = "Exemplo de documento\n\n" + Array(5).fill("Este texto serve só para você ver como o documento fica com o timbre. Aqui entra o conteúdo do contrato, da procuração ou do recibo que o escritório for usar.").join("\n");
 export async function amostra(host, t) { const d = await abrir(await deTexto(LINHAS)); await aplicarTimbre(d, t); await mostrar(d, host); }
 const lerArquivo = (f, como) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r[como](f); });
 const imagem = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("imagem")); i.src = src; });
-const tela = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.round(w), height: Math.round(h) });
+export async function abrirPdf(data) { const pdf = await import("./lib/pdf/pdf.min.mjs"), pasta = new URL("./lib/pdf/", import.meta.url).href; pdf.GlobalWorkerOptions.workerSrc = pasta + "pdf.worker.min.mjs"; return { pdf, doc: await pdf.getDocument({ isEvalSupported: false, enableXfa: false, fontExtraProperties: true, wasmUrl: pasta, data }).promise }; }
+export const tela = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.round(w), height: Math.round(h) });
 
 // A photo weighs much more than a drawing, and the database refuses more than 1 MB: the heavy ones lose a little quality, not the place.
 const menor = (c, k) => { const m = tela(c.width * k, c.height * k); m.getContext("2d").drawImage(c, 0, 0, m.width, m.height); return m; };
-function leve(c) { for (const k of [1, .75, .5]) { const m = k === 1 ? c : menor(c, k); for (const q of [.9, .8, .65, .5]) { const s = m.toDataURL("image/jpeg", q); if (s.length < 850000) return s; } } return menor(c, .4).toDataURL("image/jpeg", .4); }
+export function leve(c) { for (const k of [1, .75, .5]) { const m = k === 1 ? c : menor(c, k); for (const q of [.9, .8, .65, .5]) { const s = m.toDataURL("image/jpeg", q); if (s.length < 850000) return s; } } return menor(c, .4).toDataURL("image/jpeg", .4); }
 function logoLeve(c) {
   const s = c.toDataURL("image/png"); if (s.length < 600000) return s; const p = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let opaca = true; for (let i = 3; i < p.length && opaca; i += 4) opaca = p[i] > 250;
   if (opaca) return leve(c); for (const k of [.75, .55, .4]) { const m = menor(c, k).toDataURL("image/png"); if (m.length < 600000) return m; } return menor(c, .3).toDataURL("image/png");
 }
 async function lerFolha(f) { // PDF (first page), PNG or JPG -> an A4 picture, light enough to keep
   let fonte;
-  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { const pdf = await import("./lib/pdf/pdf.min.mjs"), pasta = new URL("./lib/pdf/", import.meta.url).href; pdf.GlobalWorkerOptions.workerSrc = pasta + "pdf.worker.min.mjs"; const doc = await pdf.getDocument({ isEvalSupported: false, enableXfa: false, wasmUrl: pasta, data: await lerArquivo(f, "readAsArrayBuffer") }).promise, pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 1654 / v0.width }); fonte = tela(v.width, v.height); await pg.render({ canvas: fonte, viewport: v }).promise; }
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { const { doc } = await abrirPdf(await lerArquivo(f, "readAsArrayBuffer")), pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 1654 / v0.width }); fonte = tela(v.width, v.height); await pg.render({ canvas: fonte, viewport: v }).promise; }
   else fonte = await imagem(await lerArquivo(f, "readAsDataURL"));
   const w = fonte.naturalWidth || fonte.width, h = fonte.naturalHeight || fonte.height, c = tela(1654, 2339), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(fonte, 0, 0, c.width, c.height);
   return { img: leve(c), torta: Math.abs(h / w - 1.414) > .09, ...vazio(c) };

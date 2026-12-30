@@ -1,7 +1,7 @@
 // Using a model: the questions on one side, the document on the other, and the two downloads.
-import { el, script, limpar, recado } from "./comum.js?v=3";
+import { el, script, limpar, recado } from "./comum.js?v=4";
 import { abrirModelo, salvar, mostrar, trocarCampos, folhasSoltas, usados } from "../../pdf/word/word.js?v=3";
-import { TIPOS, escrito, problema, inicial, advogados } from "./campos.js?v=3";
+import { TIPOS, escrito, problema, inicial, advogados } from "./campos.js?v=4";
 import { gerarPdf } from "../../pdf/word/papel-pdf.js?v=3";
 export function baixar(blob, nome) { const a = el("a", { href: URL.createObjectURL(blob), download: nome }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
