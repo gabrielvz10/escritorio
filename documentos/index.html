@@ -71,9 +71,11 @@ button:disabled { opacity: 0.55; cursor: default; }
 .faltando { font-size: 0.8rem; color: var(--bad); }
 .status { font-size: 0.9rem; color: var(--muted); }
 
-.cab-b { display: flex; gap: 8px; margin-left: auto; } .proprios { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; } .linha-m { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; } .linha-m:first-child { border-top: 0; } .linha-m .modelo { border: 0 !important; flex: 1; min-width: 0; overflow-wrap: anywhere; } .linha-m .muda { flex: none; }
+.cab-b { display: flex; gap: 8px; } .fazer { display: flex; flex-direction: column; gap: 14px; margin-bottom: 26px; } .fazer-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; } .fazer h2, .usar-t { margin: 0; font-size: 1.25rem; } .fazer .hint { margin: 2px 0 0; }
+.cartas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .cartas:empty { display: none; } .carta { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 10px 16px; } .carta b, .carta small { display: block; overflow-wrap: anywhere; } .carta small { color: var(--muted); font-size: .85rem; } .carta .muda { flex: none; }
+.proprios { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; } .linha-m { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; } .linha-m:first-child { border-top: 0; } .linha-m .modelo { border: 0 !important; flex: 1; min-width: 0; overflow-wrap: anywhere; } .linha-m .muda { flex: none; }
 .gerador { position: fixed; inset: 0; z-index: 60; width: 100%; height: 100%; border: 0; background: var(--bg); }
-@media (max-width: 640px) { #app > header { flex-wrap: wrap; align-items: flex-start; } #app > header > div:first-child { flex: 1 1 0; min-width: 0; } .cab-b { order: 3; width: 100%; margin: 0; } .cab-b button { flex: 1; min-height: 46px; } }
+@media (max-width: 760px) { .cartas { grid-template-columns: minmax(0, 1fr); } .fazer .cab-b { width: 100%; } .cab-b button { flex: 1; min-height: 46px; } .carta .muda { min-height: 44px; } }
 
 /* Sheet */
 .sheet { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column;
@@ -174,7 +176,6 @@ textarea { resize: vertical; min-height: 70px; }
       <h1>Gerador de contratos</h1>
       <div class="sub">Escolha o estado e o modelo. Preencha, confira e baixe.</div>
     </div>
-    <div class="cab-b" id="cab-b" hidden><button type="button" id="btn-timbres">Timbres</button><button type="button" class="primary" id="btn-novo">Adicionar modelo</button></div>
     <details class="menu" id="menu">
       <summary aria-label="Mais opções">⋯</summary>
       <div class="menu-pop">
@@ -184,6 +185,12 @@ textarea { resize: vertical; min-height: 70px; }
       </div>
     </details>
   </header>
+
+  <section class="fazer" id="fazer" hidden>
+    <div class="fazer-topo"><div><h2>Adicionar ou mudar modelos</h2><p class="hint">Aqui você prepara os documentos que o escritório usa.</p></div><div class="cab-b"><button type="button" id="btn-timbres">Timbres</button><button type="button" class="primary" id="btn-novo">Adicionar modelo</button></div></div>
+    <div class="cartas" id="mudar"></div>
+  </section>
+  <h2 class="usar-t" id="usar-t" hidden>Usar um modelo</h2>
 
   <nav class="tabs" id="tabs" role="tablist"></nav>
   <div class="oab-info" id="oab-info"></div>
@@ -331,11 +338,16 @@ async function lerInfo(id, d) { const n = arquivoProprio(d, "info.json"); return
 async function lerProprios() {
   const ids = Object.keys(disponiveis).filter((id) => id.startsWith("proprio-") && arquivoProprio(disponiveis[id], "info.json"));
   proprios = (await Promise.all(ids.map(async (id) => { try { return { id, ...JSON.parse(await lerInfo(id, disponiveis[id])) }; } catch (e) { console.error(e); return null; } }))).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  $("cab-b").hidden = !window.Acesso.tudo; $("proprios").hidden = !proprios.length;
-  $("lista-proprios").replaceChildren(...proprios.map((m) => {
+  $("fazer").hidden = $("usar-t").hidden = !window.Acesso.tudo; $("proprios").hidden = !proprios.length;
+  if (window.Acesso.tudo) pintarMudar(); $("lista-proprios").replaceChildren(...proprios.map((m) => {
     const l = el("div", "linha-m"), b = el("button", "modelo"); b.type = "button"; b.append(el("h3", null, m.nome), el("span", "meta", m.campos.length + (m.campos.length === 1 ? " campo para preencher" : " campos para preencher"))); b.addEventListener("click", () => abrirGerador("usar=" + m.id)); l.append(b);
-    if (window.Acesso.tudo) { const x = el("button", "muda", "Mudar"); x.type = "button"; x.setAttribute("aria-label", "Mudar " + m.nome); x.addEventListener("click", () => abrirGerador("mudar=" + m.id)); l.append(x); } return l;
+    return l;
   }));
+}
+let todos = false; const CABEM = 4;
+function pintarMudar() { // with many models this part stays short
+  const muitos = proprios.length > CABEM + 1; $("mudar").replaceChildren(...(muitos && !todos ? proprios.slice(0, CABEM) : proprios).map((m) => { const c = el("div", "carta"), d = el("div"), x = el("button", "muda", "Mudar"); d.append(el("b", null, m.nome), el("small", null, m.campos.length + (m.campos.length === 1 ? " campo" : " campos"))); x.type = "button"; x.setAttribute("aria-label", "Mudar " + m.nome); x.addEventListener("click", () => abrirGerador("mudar=" + m.id)); c.append(d, x); return c; }));
+  if (muitos) { const b = el("button", "ver-t", todos ? "Mostrar menos" : "Ver todos (" + proprios.length + ")"); b.type = "button"; b.addEventListener("click", () => { todos = !todos; pintarMudar(); }); $("mudar").append(b); }
 }
 let gerador = null;
 function abrirGerador(oque) { if (gerador) return; gerador = el("iframe", "gerador"); gerador.title = "Gerador de contratos"; gerador.src = "gerador/index.html?v=1#" + oque; document.body.append(gerador); document.body.style.overflow = "hidden"; }
