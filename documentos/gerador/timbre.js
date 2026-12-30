@@ -1,6 +1,6 @@
 // Letterheads: a ready sheet sent by the office, or one put together here with its logo.
-import { el, campo, dialogo, recado } from "./comum.js?v=1";
-import { aplicarTimbre, abrir, deTexto, mostrar } from "../../pdf/word/word.js?v=2";
+import { el, campo, dialogo, recado } from "./comum.js?v=2";
+import { aplicarTimbre, abrir, deTexto, mostrar } from "../../pdf/word/word.js?v=3";
 const LINHAS = "Exemplo de documento\n\n" + Array(5).fill("Este texto serve só para você ver como o documento fica com o timbre. Aqui entra o conteúdo do contrato, da procuração ou do recibo que o escritório for usar.").join("\n");
 export async function amostra(host, t) { const d = await abrir(await deTexto(LINHAS)); await aplicarTimbre(d, t); await mostrar(d, host); }
 const lerArquivo = (f, como) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r[como](f); });

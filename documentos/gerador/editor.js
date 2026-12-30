@@ -1,15 +1,15 @@
 // Making a model, one step at a time: the document, the letterhead, what changes, and a test before saving.
-import { el, campo, recado, limpar, $ } from "./comum.js?v=1";
-import { abrir, abrirModelo, salvar, mostrar, soTexto, paragrafos, marcar, trocarCampos, usados, temTimbre, aplicarTimbre, deTexto, TOKEN } from "../../pdf/word/word.js?v=2";
-import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=1";
-import { criarTimbre, amostra } from "./timbre.js?v=1";
-import { formulario, baixar } from "./preencher.js?v=1";
+import { el, campo, recado, limpar, $ } from "./comum.js?v=2";
+import { abrir, abrirModelo, salvar, mostrar, soTexto, paragrafos, marcar, trocarCampos, usados, temTimbre, aplicarTimbre, deTexto, TOKEN } from "../../pdf/word/word.js?v=3";
+import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=2";
+import { criarTimbre, amostra } from "./timbre.js?v=2";
+import { formulario, baixar } from "./preencher.js?v=2";
 
 const PASSOS = ["Documento", "Timbre", "O que muda", "Testar"], cel = () => matchMedia("(max-width: 900px)").matches;
 // {NOME DO CLIENTE} asks "Nome do cliente"; CPF, RG and the like stay in capitals
 const bonito = (r) => { const s = r[0].toLocaleUpperCase("pt-BR") + (r === r.toLocaleUpperCase("pt-BR") ? r.slice(1).toLocaleLowerCase("pt-BR") : r.slice(1)); return s.replace(/[\p{L}\p{N}]+/gu, (x) => (/^(cpf|cnpj|rg|oab|cep|uf|cnh|ctps|pis|inss|pix)$/i.test(x) ? x.toUpperCase() : x)); };
 const igualar = (r) => r.replace(/_/g, " ").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
-const PALAVRA = /(?:R\$\s?)?(?:_{3,}|[.…]{4,}|[\p{L}\p{N}]+(?:[.\-/'’,@][\p{L}\p{N}]+)*[ªº]?)/gu;
+const PALAVRA = /(?:R\$\s?)?(?:(?:\(\s?_+\s?\)\s?)?_+(?:\s?[.,\-/]\s?_+)+|_{3,}|[.…]{4,}|[\p{L}\p{N}]+(?:[.\-/'’,@][\p{L}\p{N}]+)*[ªº]?)/gu;
 
 // o: { modelo, bytes, timbres(), guardarTimbre(t), guardar(m, bytes), sair(), apagar() }
 export function editor(host, o) {

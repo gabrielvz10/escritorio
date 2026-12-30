@@ -1,5 +1,5 @@
 // The questions a model asks: their kinds, how each answer is checked and written, and where in the document the words of the person are.
-import { achar, naFolha } from "../../pdf/word/word.js?v=2";
+import { achar, naFolha } from "../../pdf/word/word.js?v=3";
 const L = window.Logica;
 const dg = (v) => String(v || "").replace(/\D/g, ""), limpa = (v) => String(v || "").replace(/[\s\p{Cc}⟦⟧]+/gu, " ").trim(); // text copied from a PDF brings signs that nobody sees and that Word refuses
 const letrasCnpj = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), cnpjCerto = (v) => /^[A-Z0-9]{12}\d{2}$/.test(letrasCnpj(v)); // since 2026 a new CNPJ may have letters

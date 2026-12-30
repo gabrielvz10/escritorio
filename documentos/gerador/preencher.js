@@ -1,8 +1,8 @@
 // Using a model: the questions on one side, the document on the other, and the two downloads.
-import { el, script, limpar, recado } from "./comum.js?v=1";
-import { abrirModelo, salvar, mostrar, trocarCampos, folhasSoltas, usados } from "../../pdf/word/word.js?v=2";
-import { TIPOS, escrito, problema, inicial, advogados } from "./campos.js?v=1";
-import { gerarPdf } from "../../pdf/word/papel-pdf.js?v=2";
+import { el, script, limpar, recado } from "./comum.js?v=2";
+import { abrirModelo, salvar, mostrar, trocarCampos, folhasSoltas, usados } from "../../pdf/word/word.js?v=3";
+import { TIPOS, escrito, problema, inicial, advogados } from "./campos.js?v=2";
+import { gerarPdf } from "../../pdf/word/papel-pdf.js?v=3";
 export function baixar(blob, nome) { const a = el("a", { href: URL.createObjectURL(blob), download: nome }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
 export function formulario(campos, valores, mudou) {
