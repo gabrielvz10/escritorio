@@ -71,6 +71,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 .faltando { font-size: 0.8rem; color: var(--bad); }
 .status { font-size: 0.9rem; color: var(--muted); }
 
+.cab-b { display: flex; gap: 8px; margin-left: auto; } .proprios { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; } .linha-m { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; } .linha-m:first-child { border-top: 0; } .linha-m .modelo { border: 0 !important; flex: 1; min-width: 0; overflow-wrap: anywhere; } .linha-m .muda { flex: none; }
+.gerador { position: fixed; inset: 0; z-index: 60; width: 100%; height: 100%; border: 0; background: var(--bg); }
+@media (max-width: 640px) { #app > header { flex-wrap: wrap; align-items: flex-start; } #app > header > div:first-child { flex: 1 1 0; min-width: 0; } .cab-b { order: 3; width: 100%; margin: 0; } .cab-b button { flex: 1; min-height: 46px; } }
+
 /* Sheet */
 .sheet { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column;
   padding-top: env(safe-area-inset-top, 0px); }
@@ -170,6 +174,7 @@ textarea { resize: vertical; min-height: 70px; }
       <h1>Gerador de contratos</h1>
       <div class="sub">Escolha o estado e o modelo. Preencha, confira e baixe.</div>
     </div>
+    <div class="cab-b" id="cab-b" hidden><button type="button" id="btn-timbres">Timbres</button><button type="button" class="primary" id="btn-novo">Adicionar modelo</button></div>
     <details class="menu" id="menu">
       <summary aria-label="Mais opções">⋯</summary>
       <div class="menu-pop">
@@ -184,6 +189,10 @@ textarea { resize: vertical; min-height: 70px; }
   <div class="oab-info" id="oab-info"></div>
   <div class="status" id="status" hidden></div>
   <div class="lista" id="lista"></div>
+  <section class="proprios" id="proprios" hidden>
+    <h2>Modelos adicionados</h2>
+    <div class="lista" id="lista-proprios"></div>
+  </section>
 
   <section class="painel" id="painel-modelos" hidden>
     <h2>Atualizar modelos</h2>
@@ -309,8 +318,41 @@ async function verDisponiveis() {
       ? "Seu e-mail não tem acesso aos modelos. Peça ao Gabriel para liberar."
       : "Não consegui carregar os modelos. Verifique a internet.";
   }
-  renderLista();
+  renderLista(); lerProprios();
 }
+
+// ---------- the models the office adds by itself (folder gerador) ----------
+// Kept in the same place and shape as the others: modelos/proprio-… and modelos/timbre-…, with info.json (name, questions, letterhead) and the Word file.
+// Each saving writes new pieces and only then points to them: nobody ever reads half of an old file and half of a new one.
+let proprios = [];
+const paraTexto = (b64) => decodeURIComponent(escape(atob(b64))), deTexto = (t) => btoa(unescape(encodeURIComponent(t)));
+const arquivoProprio = (d, fim) => Object.keys((d && d.partes) || {}).find((n) => n.endsWith(fim));
+async function lerInfo(id, d) { const n = arquivoProprio(d, "info.json"); return paraTexto(await lerArquivo(id, n, d.partes[n])); }
+async function lerProprios() {
+  const ids = Object.keys(disponiveis).filter((id) => id.startsWith("proprio-") && arquivoProprio(disponiveis[id], "info.json"));
+  proprios = (await Promise.all(ids.map(async (id) => { try { return { id, ...JSON.parse(await lerInfo(id, disponiveis[id])) }; } catch (e) { console.error(e); return null; } }))).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  $("cab-b").hidden = !window.Acesso.tudo; $("proprios").hidden = !proprios.length;
+  $("lista-proprios").replaceChildren(...proprios.map((m) => {
+    const l = el("div", "linha-m"), b = el("button", "modelo"); b.type = "button"; b.append(el("h3", null, m.nome), el("span", "meta", m.campos.length + (m.campos.length === 1 ? " campo para preencher" : " campos para preencher"))); b.addEventListener("click", () => abrirGerador("usar=" + m.id)); l.append(b);
+    if (window.Acesso.tudo) { const x = el("button", "muda", "Mudar"); x.type = "button"; x.setAttribute("aria-label", "Mudar " + m.nome); x.addEventListener("click", () => abrirGerador("mudar=" + m.id)); l.append(x); } return l;
+  }));
+}
+let gerador = null;
+function abrirGerador(oque) { if (gerador) return; gerador = el("iframe", "gerador"); gerador.title = "Gerador de contratos"; gerador.src = "gerador/index.html?v=1#" + oque; document.body.append(gerador); document.body.style.overflow = "hidden"; }
+const lerCabeca = async (id) => { const s = await getDoc(doc(fs, "modelos", id)); return s.exists() ? s.data() : null; };
+async function tirarPedacos(id, partes) { for (const [n, q] of Object.entries(partes || {})) for (let k = 0; k < q; k++) await deleteDoc(doc(fs, "modelos", id, "partes", n + "__" + k)); }
+window.Proprios = {
+  async abrir(id) { const d = await lerCabeca(id), n = arquivoProprio(d, "modelo.docx"); return { info: await lerInfo(id, d), docx: await lerArquivo(id, n, d.partes[n]) }; },
+  async guardar(id, info, docx) {
+    const velho = await lerCabeca(id), v = Date.now().toString(36), partes = {};
+    for (const [nome, b64] of [["info.json", deTexto(info)], ["modelo.docx", docx]]) { if (!b64) continue; const n = v + "-" + nome, q = Math.ceil(b64.length / CHUNK); for (let k = 0; k < q; k++) await setDoc(doc(fs, "modelos", id, "partes", n + "__" + k), { d: b64.slice(k * CHUNK, (k + 1) * CHUNK) }); partes[n] = q; }
+    await setDoc(doc(fs, "modelos", id), { partes, atualizadoEm: new Date().toISOString(), por: usuario.email }); if (velho) tirarPedacos(id, velho.partes).catch(console.error);
+  },
+  async apagar(id) { const d = await lerCabeca(id); await setDoc(doc(fs, "modelos", id), { partes: {}, atualizadoEm: new Date().toISOString(), por: usuario.email }); await (async () => { await tirarPedacos(id, d && d.partes); await deleteDoc(doc(fs, "modelos", id)); })().catch(console.error); },
+  async timbres() { const s = await getDocs(collection(fs, "modelos")), l = s.docs.filter((x) => x.id.startsWith("timbre-") && arquivoProprio(x.data(), "info.json")); return Promise.all(l.map((x) => lerInfo(x.id, x.data()))); },
+  fechar(dito) { if (gerador) gerador.remove(); gerador = null; document.body.style.overflow = ""; if (dito) toast(dito); verDisponiveis(); },
+};
+$("btn-novo").addEventListener("click", () => abrirGerador("novo")); $("btn-timbres").addEventListener("click", () => abrirGerador("timbres"));
 
 // Upload the package made from the office's Word models (one folder per model).
 async function enviarPacote(arquivo) {

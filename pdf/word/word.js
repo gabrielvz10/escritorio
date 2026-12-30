@@ -121,7 +121,7 @@ export function trocarCampos(d, f) { // f(id, capitals) gives the text, or null 
   for (const parte of partes(d)) for (const t of [...d.xml[parte].getElementsByTagNameNS(W, "t")]) if (t.textContent.includes("⟦")) t.textContent = t.textContent.replace(TOKEN, (m, id, g) => { const v = f(Number(id), !!g); return v == null ? m : v; });
 }
 // Tops and bottoms that no page uses any more stay in the file, but ask nothing.
-const naFolha = (d, p) => !/^(header|footer)/.test(p) || fundo(d.xml.document.documentElement, "sectPr").some((s) => kids(s).some((r) => /Reference$/.test(r.localName) && ((d.rels.document || {})[at(r, "id")] || {}).alvo === p + ".xml"));
+export const naFolha = (d, p) => !/^(header|footer)/.test(p) || fundo(d.xml.document.documentElement, "sectPr").some((s) => kids(s).some((r) => /Reference$/.test(r.localName) && ((d.rels.document || {})[at(r, "id")] || {}).alvo === p + ".xml"));
 export const usados = (d) => { const m = new Map(), vale = {}; for (const o of paragrafos(d)) if (vale[o.parte] ??= naFolha(d, o.parte) ? 1 : 0) for (const x of o.texto.matchAll(TOKEN)) m.set(Number(x[1]), (m.get(Number(x[1])) || 0) + 1); return m; };
 
 // ---------- letterhead ----------
