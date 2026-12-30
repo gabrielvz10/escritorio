@@ -1,9 +1,9 @@
 // Making a model, one step at a time: the document, the letterhead, what changes, and a test before saving.
-import { el, campo, recado, limpar, $ } from "./comum.js?v=2";
+import { el, campo, recado, limpar, $ } from "./comum.js?v=3";
 import { abrir, abrirModelo, salvar, mostrar, soTexto, paragrafos, marcar, trocarCampos, usados, temTimbre, aplicarTimbre, deTexto, TOKEN } from "../../pdf/word/word.js?v=3";
-import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=2";
-import { criarTimbre, amostra } from "./timbre.js?v=2";
-import { formulario, baixar } from "./preencher.js?v=2";
+import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=3";
+import { criarTimbre, amostra } from "./timbre.js?v=3";
+import { formulario, baixar } from "./preencher.js?v=3";
 
 const PASSOS = ["Documento", "Timbre", "O que muda", "Testar"], cel = () => matchMedia("(max-width: 900px)").matches;
 // {NOME DO CLIENTE} asks "Nome do cliente"; CPF, RG and the like stay in capitals
@@ -13,7 +13,7 @@ const PALAVRA = /(?:R\$\s?)?(?:(?:\(\s?_+\s?\)\s?)?_+(?:\s?[.,\-/]\s?_+)+|_{3,}|
 
 // o: { modelo, bytes, timbres(), guardarTimbre(t), guardar(m, bytes), sair(), apagar() }
 export function editor(host, o) {
-  const E = { nome: "", campos: [], timbre: null, d: null, origem: "", antes: {}, ...(o.modelo ? JSON.parse(JSON.stringify(o.modelo)) : {}) }; E.antes = {};
+  const E = { nome: "", estado: "", campos: [], timbre: null, d: null, origem: "", antes: {}, ...(o.modelo ? JSON.parse(JSON.stringify(o.modelo)) : {}) }; E.antes = {};
   let guardadas = []; // questions that left with the old letterhead: they come back if it does
   let trocado = !!o.modelo && !!E.timbre && E.timbre !== "word"; // saved with another letterhead: the first one is no longer in the file
   let passo = 0, sel = null, form = null, mexeu = false, valores = {};
@@ -55,6 +55,7 @@ export function editor(host, o) {
   }
   const emTexto = () => paragrafos(E.d).filter((p) => p.parte === "document").length ? [...E.d.xml.document.getElementsByTagName("w:p")].map((p) => p.textContent.replace(TOKEN, (m, id, g) => "{" + (g ? acha(Number(id)).rotulo.toLocaleUpperCase("pt-BR") : acha(Number(id)).rotulo) + "}")).join("\n") : "";
   async function lerTexto() { const v = texto.value.trim(); if (v.length < 15) return falha("Escreva ou cole o texto do documento."); if (texto.dataset.lido !== v) { await receber(await deTexto(v)); E.origem = "texto"; texto.dataset.lido = v; } return true; }
+  const deQual = () => { const s = el("select", { onchange: () => { E.estado = s.value; mexeu = true; } }, o.estados.map((x) => el("option", { value: x.id, selected: x.id === E.estado }, x.nome))); return campo("Estado", s, "O modelo aparece só na aba desse estado."); };
   function p0() {
     texto = null; const nome = el("input", { maxLength: 120, value: E.nome, placeholder: "Ex.: Contrato de honorários", oninput: () => { E.nome = nome.value; mexeu = true; } });
     const escrever = (v) => { texto = el("textarea.texto", { rows: 14, value: v || "", placeholder: "CONTRATO DE HONORÁRIOS\n\nCONTRATANTE: Maria da Silva, CPF 000.000.000-00…", oninput: () => { mexeu = true; } }); if (v && E.d) texto.dataset.lido = v.trim(); quadro.replaceChildren(campo("Texto do documento", texto, "Cole o texto pronto ou escreva aqui. A primeira linha vira o título. Linha toda em maiúsculas vira subtítulo."), el("div", el("button.liso", { onclick: () => { rascunho = texto.value; texto = null; E.d = null; E.origem = ""; p0(); } }, "Prefiro enviar um Word"))); if (!v) texto.focus(); };
@@ -62,7 +63,7 @@ export function editor(host, o) {
     if (E.d && E.origem === "texto") escrever(emTexto());
     else if (E.d) { const ver = el("div.papel"); quadro.replaceChildren(el("div.recebido", el("div", el("b", E.arquivo || "Documento recebido"), el("p.dica", "Quer mudar alguma frase? Baixe o Word, mude no seu computador e envie de novo. O que você já adicionou volta marcado."), el("div.acoes-l", el("button", { onclick: () => arq.click() }, "Enviar outro Word"), el("button", { onclick: baixarModelo }, "Baixar este Word"))), ver)); mostrar(E.d, ver, { valor: (id) => rot(acha(id)) }).catch(console.error); }
     else quadro.replaceChildren(el("div.duas", el("button.grande", { onclick: () => arq.click() }, el("b", "Enviar o Word"), el("span", "O contrato que você já usa, em arquivo do Word (.docx). Letra, logo e timbre ficam iguais.")), el("button.grande", { onclick: () => escrever(rascunho) }, el("b", "Escrever ou colar o texto"), el("span", "Para quem não tem o arquivo. O timbre você escolhe no próximo passo."))));
-    corpo.replaceChildren(...[el("div.ed-dito", el("h3", "Qual é o documento?"), el("p", "Pode ser um que já está preenchido com os dados de um cliente. No passo 3 você diz o que quer trocar.")), quadro, campo("Nome do modelo", nome, "É o nome que a equipe vai ver na lista."), arq, o.modelo && el("div", apagar())].filter(Boolean));
+    corpo.replaceChildren(...[el("div.ed-dito", el("h3", "Qual é o documento?"), el("p", "Pode ser um que já está preenchido com os dados de um cliente. No passo 3 você diz o que quer trocar.")), quadro, campo("Nome do modelo", nome, "É o nome que a equipe vai ver na lista."), o.modelo && o.modelo.estado && deQual(), arq, o.modelo && el("div", apagar())].filter(Boolean));
   }
   async function baixarModelo() { const d = await abrir(await salvar(E.d)); trocarCampos(d, (id, g) => "{" + (g ? acha(id).rotulo.toLocaleUpperCase("pt-BR") : acha(id).rotulo) + "}"); baixar(await salvar(d, "blob"), (limpar(E.nome) || "modelo") + ".docx"); }
   const apagar = () => { const b = el("button.liso.perigo", { onclick: () => { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Sim, apagar este modelo"; return; } o.apagar(); } }, "Apagar este modelo"); return b; };
@@ -164,6 +165,6 @@ export function editor(host, o) {
     const ver = el("div.papel"), pintar = () => mostrar(E.d, ver, { valor: (id) => { const c = acha(id), v = escrito(c, valores[id]); return v ? { t: v, c: "campo" } : rot(c); } }).catch(console.error);
     corpo.replaceChildren(el("div.lados", el("div.lado-a", el("div.ed-dito", el("h3", "Teste antes de salvar"), el("p", "É isto que a equipe vai ver. Os dados são inventados: mude e veja no documento.")), formulario(E.campos, valores, pintar)), el("div.rolo", ver))); pintar();
   }
-  async function fim() { const b = $("ed-ir"); b.disabled = true; b.textContent = "Salvando…"; const demora = setTimeout(() => falha("A internet está lenta ou caiu. Deixe esta tela aberta: o modelo é salvo assim que ela voltar."), 12000); try { await o.guardar({ nome: E.nome.trim(), campos: E.campos, timbre: E.timbre, origem: E.origem, arquivo: E.arquivo || "" }, await salvar(E.d)); clearTimeout(demora); } catch (e) { clearTimeout(demora); console.error(e); b.disabled = false; b.textContent = "Salvar modelo"; falha(e.code === "permission-denied" ? "Você não tem permissão para salvar modelos." : e.code === "pesado" ? "Esse documento ficou pesado demais para salvar. Diminua as imagens do Word e envie de novo." : "Não consegui salvar. Tente de novo."); } }
+  async function fim() { const b = $("ed-ir"); b.disabled = true; b.textContent = "Salvando…"; const demora = setTimeout(() => falha("A internet está lenta ou caiu. Deixe esta tela aberta: o modelo é salvo assim que ela voltar."), 12000); try { await o.guardar({ nome: E.nome.trim(), estado: E.estado, campos: E.campos, timbre: E.timbre, origem: E.origem, arquivo: E.arquivo || "" }, await salvar(E.d)); clearTimeout(demora); } catch (e) { clearTimeout(demora); console.error(e); b.disabled = false; b.textContent = "Salvar modelo"; falha(e.code === "permission-denied" ? "Você não tem permissão para salvar modelos." : e.code === "pesado" ? "Esse documento ficou pesado demais para salvar. Diminua as imagens do Word e envie de novo." : "Não consegui salvar. Tente de novo."); } }
   return (async () => { if (o.bytes) { E.d = await abrirModelo(o.bytes, E.timbre); } await ir(0); })();
 }

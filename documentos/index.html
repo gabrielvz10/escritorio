@@ -73,7 +73,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .cab-b { display: flex; gap: 8px; } .fazer { display: flex; flex-direction: column; gap: 14px; margin-bottom: 26px; } .fazer-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; } .fazer h2, .usar-t { margin: 0; font-size: 1.25rem; } .fazer .hint { margin: 2px 0 0; }
 .cartas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .cartas:empty { display: none; } .carta { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 10px 16px; } .carta b, .carta small { display: block; overflow-wrap: anywhere; } .carta small { color: var(--muted); font-size: .85rem; } .carta .muda { flex: none; }
-.proprios { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; } .linha-m { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; } .linha-m:first-child { border-top: 0; } .linha-m .modelo { border: 0 !important; flex: 1; min-width: 0; overflow-wrap: anywhere; } .linha-m .muda { flex: none; }
+.proprios { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; } .linha-m { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; } .linha-m:first-child { border-top: 0; } .linha-m .modelo { border: 0 !important; flex: 1; min-width: 0; overflow-wrap: anywhere; } .linha-m .muda { flex: none; } .linha-m { flex-direction: column; align-items: stretch; padding: 0 0 14px; } .linha-m .modelo { border-radius: 14px !important; } .por-estado { display: flex; gap: 8px; padding: 0 16px; } .por-estado select { flex: 1; } .por-estado button { flex: none; min-height: 44px; }
 .gerador { position: fixed; inset: 0; z-index: 60; width: 100%; height: 100%; border: 0; background: var(--bg); }
 @media (max-width: 760px) { .cartas { grid-template-columns: minmax(0, 1fr); } .fazer .cab-b { width: 100%; } .cab-b button { flex: 1; min-height: 46px; } .carta .muda { min-height: 44px; } }
 
@@ -197,7 +197,7 @@ textarea { resize: vertical; min-height: 70px; }
   <div class="status" id="status" hidden></div>
   <div class="lista" id="lista"></div>
   <section class="proprios" id="proprios" hidden>
-    <h2>Modelos adicionados</h2>
+    <div><h2>Modelos adicionados</h2><p class="hint" id="proprios-dica" style="margin:4px 0 0">Escolha o estado e salve. O modelo sai daqui e passa a aparecer na aba desse estado.</p></div>
     <div class="lista" id="lista-proprios"></div>
   </section>
 
@@ -338,26 +338,46 @@ async function lerInfo(id, d) { const n = arquivoProprio(d, "info.json"); return
 async function lerProprios() {
   const ids = Object.keys(disponiveis).filter((id) => id.startsWith("proprio-") && arquivoProprio(disponiveis[id], "info.json"));
   proprios = (await Promise.all(ids.map(async (id) => { try { return { id, ...JSON.parse(await lerInfo(id, disponiveis[id])) }; } catch (e) { console.error(e); return null; } }))).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  $("fazer").hidden = $("usar-t").hidden = !window.Acesso.tudo; $("proprios").hidden = !proprios.length;
-  if (window.Acesso.tudo) pintarMudar(); $("lista-proprios").replaceChildren(...proprios.map((m) => {
-    const l = el("div", "linha-m"), b = el("button", "modelo"); b.type = "button"; b.append(el("h3", null, m.nome), el("span", "meta", m.campos.length + (m.campos.length === 1 ? " campo para preencher" : " campos para preencher"))); b.addEventListener("click", () => abrirGerador("usar=" + m.id)); l.append(b);
-    return l;
+  $("fazer").hidden = $("usar-t").hidden = !window.Acesso.tudo; if (window.Acesso.tudo) pintarMudar(); renderLista(); pintarSemEstado();
+}
+const nomeEstado = (uf) => (C.ESTADOS.find((e) => e.id === uf) || {}).nome, contaCampos = (m) => m.campos.length + (m.campos.length === 1 ? " campo" : " campos");
+function cartaoProprio(m) { const b = el("button", "modelo"); b.type = "button"; if (nomeEstado(m.estado)) b.append(el("span", "tipo", "Adicionado")); b.append(el("h3", null, m.nome), el("span", "meta", contaCampos(m) + " para preencher")); b.addEventListener("click", () => abrirGerador("usar=" + m.id)); return b; }
+// A new model waits here until someone says which state it is for; then it lives in the list of that state.
+function pintarSemEstado() {
+  const l = proprios.filter((m) => !nomeEstado(m.estado)), pode = window.Acesso.tudo; $("proprios").hidden = !l.length; $("proprios-dica").hidden = !pode;
+  $("lista-proprios").replaceChildren(...l.map((m) => {
+    const x = el("div", "linha-m"); x.append(cartaoProprio(m)); if (!pode) return x;
+    const q = el("div", "por-estado"), s = el("select"), b = el("button", "primary", "Salvar"), o = el("option", null, "Escolha o estado"); o.value = ""; s.setAttribute("aria-label", "Estado de " + m.nome); s.append(o, ...C.ESTADOS.map((e) => { const y = el("option", null, e.nome); y.value = e.id; return y; })); b.type = "button";
+    s.addEventListener("change", () => { s.classList.remove("invalido"); $("toast").hidden = true; });
+    b.addEventListener("click", async () => {
+      if (!s.value) { s.classList.add("invalido"); s.focus(); toast("Escolha o estado primeiro."); return; }
+      const uf = s.value; b.disabled = s.disabled = true; b.textContent = "Salvando…";
+      try { await porEstado(m.id, uf); toast("Pronto. O modelo está na aba " + nomeEstado(uf) + "."); m.estado = uf; await verDisponiveis(); }
+      catch (e) { console.error(e); b.disabled = s.disabled = false; b.textContent = "Salvar"; toast(e.code === "permission-denied" ? "Você não tem permissão para isso." : "Não consegui salvar. Tente de novo."); }
+    });
+    q.append(s, b); x.append(q); return x;
   }));
 }
 let todos = false; const CABEM = 4;
 function pintarMudar() { // with many models this part stays short
-  const muitos = proprios.length > CABEM + 1; $("mudar").replaceChildren(...(muitos && !todos ? proprios.slice(0, CABEM) : proprios).map((m) => { const c = el("div", "carta"), d = el("div"), x = el("button", "muda", "Mudar"); d.append(el("b", null, m.nome), el("small", null, m.campos.length + (m.campos.length === 1 ? " campo" : " campos"))); x.type = "button"; x.setAttribute("aria-label", "Mudar " + m.nome); x.addEventListener("click", () => abrirGerador("mudar=" + m.id)); c.append(d, x); return c; }));
+  const muitos = proprios.length > CABEM + 1; $("mudar").replaceChildren(...(muitos && !todos ? proprios.slice(0, CABEM) : proprios).map((m) => { const c = el("div", "carta"), d = el("div"), x = el("button", "muda", "Mudar"); d.append(el("b", null, m.nome), el("small", null, (nomeEstado(m.estado) || "Sem estado") + " · " + contaCampos(m))); x.type = "button"; x.setAttribute("aria-label", "Mudar " + m.nome); x.addEventListener("click", () => abrirGerador("mudar=" + m.id)); c.append(d, x); return c; }));
   if (muitos) { const b = el("button", "ver-t", todos ? "Mostrar menos" : "Ver todos (" + proprios.length + ")"); b.type = "button"; b.addEventListener("click", () => { todos = !todos; pintarMudar(); }); $("mudar").append(b); }
 }
 let gerador = null;
-function abrirGerador(oque) { if (gerador) return; gerador = el("iframe", "gerador"); gerador.title = "Gerador de contratos"; gerador.src = "gerador/index.html?v=2#" + oque; document.body.append(gerador); document.body.style.overflow = "hidden"; }
+function abrirGerador(oque) { if (gerador) return; gerador = el("iframe", "gerador"); gerador.title = "Gerador de contratos"; gerador.src = "gerador/index.html?v=3#" + oque; document.body.append(gerador); document.body.style.overflow = "hidden"; }
 const lerCabeca = async (id) => { const s = await getDoc(doc(fs, "modelos", id)); return s.exists() ? s.data() : null; };
 async function tirarPedacos(id, partes) { for (const [n, q] of Object.entries(partes || {})) for (let k = 0; k < q; k++) await deleteDoc(doc(fs, "modelos", id, "partes", n + "__" + k)); }
+async function porPedacos(id, n, b64) { for (let k = 0; k * CHUNK < b64.length; k++) await setDoc(doc(fs, "modelos", id, "partes", n + "__" + k), { d: b64.slice(k * CHUNK, (k + 1) * CHUNK) }); }
+async function porEstado(id, uf) { // only the description changes: the Word of the model stays as it is
+  const d = await lerCabeca(id); if (!d) throw new Error("apagado"); const velho = arquivoProprio(d, "info.json"), n = Date.now().toString(36) + "-info.json", info = deTexto(JSON.stringify({ ...JSON.parse(await lerInfo(id, d)), estado: uf })), q = Math.ceil(info.length / CHUNK), partes = { ...d.partes, [n]: q }; delete partes[velho];
+  try { await porPedacos(id, n, info); await setDoc(doc(fs, "modelos", id), { partes, atualizadoEm: new Date().toISOString(), por: usuario.email }); } catch (e) { tirarPedacos(id, { [n]: q }).catch(() => {}); throw e; } tirarPedacos(id, { [velho]: d.partes[velho] }).catch(console.error);
+}
 window.Proprios = {
+  estados: C.ESTADOS.map((e) => ({ id: e.id, nome: e.nome })),
   async abrir(id) { const d = await lerCabeca(id), n = arquivoProprio(d, "modelo.docx"); return { info: await lerInfo(id, d), docx: await lerArquivo(id, n, d.partes[n]) }; },
   async guardar(id, info, docx) {
     const velho = await lerCabeca(id), v = Date.now().toString(36), partes = {};
-    try { for (const [nome, b64] of [["info.json", deTexto(info)], ["modelo.docx", docx]]) { if (!b64) continue; const n = v + "-" + nome, q = Math.ceil(b64.length / CHUNK); partes[n] = q; for (let k = 0; k < q; k++) await setDoc(doc(fs, "modelos", id, "partes", n + "__" + k), { d: b64.slice(k * CHUNK, (k + 1) * CHUNK) }); }
+    try { for (const [nome, b64] of [["info.json", deTexto(info)], ["modelo.docx", docx]]) { if (!b64) continue; const n = v + "-" + nome, q = Math.ceil(b64.length / CHUNK); partes[n] = q; await porPedacos(id, n, b64); }
     await setDoc(doc(fs, "modelos", id), { partes, atualizadoEm: new Date().toISOString(), por: usuario.email }); } catch (e) { tirarPedacos(id, partes).catch(() => {}); throw e; } if (velho) tirarPedacos(id, velho.partes).catch(console.error);
   },
   async apagar(id) { const d = await lerCabeca(id); await setDoc(doc(fs, "modelos", id), { partes: {}, atualizadoEm: new Date().toISOString(), por: usuario.email }); await (async () => { await tirarPedacos(id, d && d.partes); await deleteDoc(doc(fs, "modelos", id)); })().catch(console.error); },
@@ -416,6 +436,7 @@ function renderLista() {
     b.addEventListener("click", () => abrirModelo(m));
     box.appendChild(b);
   });
+  box.append(...proprios.filter((m) => m.estado === estadoAtual).map(cartaoProprio));
 }
 
 // ---------- form ----------

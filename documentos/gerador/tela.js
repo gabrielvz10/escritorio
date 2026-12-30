@@ -1,7 +1,7 @@
 // The office's own new models: this page opens for one thing at a time (use, change, add, letterheads) and closes when it is done.
 // Everything that goes to the database passes through the page of the models (Proprios), as plain text.
-import { el, $, recado, dialogo, paraB64, deB64 } from "./comum.js?v=2";
-import { editor } from "./editor.js?v=2"; import { usar } from "./preencher.js?v=2"; import { criarTimbre, amostra } from "./timbre.js?v=2";
+import { el, $, recado, dialogo, paraB64, deB64 } from "./comum.js?v=3";
+import { editor } from "./editor.js?v=3"; import { usar } from "./preencher.js?v=3"; import { criarTimbre, amostra } from "./timbre.js?v=3";
 const P = window.parent.Proprios, folha = $("folha"), [acao, id] = location.hash.slice(1).split("="); let timbres = [], dlg = null;
 const novo = () => crypto.randomUUID().slice(0, 12), falhou = (e) => { console.error(e); recado(e.code === "permission-denied" ? "Você não tem permissão para isso." : "Não consegui. Tente de novo."); };
 const lerTimbres = async () => { timbres = (await P.timbres()).map((x) => JSON.parse(x)); };
@@ -14,8 +14,8 @@ function verTimbres() {
 }
 async function mudar() {
   const lido = id ? await P.abrir(id) : null, m = lido && JSON.parse(lido.info), este = id || "proprio-" + novo(); await lerTimbres();
-  await editor(folha, { modelo: m, bytes: lido && deB64(lido.docx), timbres: () => timbres, guardarTimbre, sair: () => P.fechar(),
-    guardar: async (x, b) => { await P.guardar(este, JSON.stringify({ ...x, por: window.Acesso.nome || "" }), paraB64(b)); P.fechar(m ? "Mudanças salvas. Já valem para toda a equipe." : "Modelo pronto. A equipe já pode usar."); },
+  await editor(folha, { modelo: m, bytes: lido && deB64(lido.docx), timbres: () => timbres, guardarTimbre, estados: P.estados, sair: () => P.fechar(),
+    guardar: async (x, b) => { await P.guardar(este, JSON.stringify({ ...x, por: window.Acesso.nome || "" }), paraB64(b)); P.fechar(m ? "Mudanças salvas. Já valem para toda a equipe." : "Modelo pronto. Agora escolha o estado dele, em Modelos adicionados."); },
     apagar: async () => { try { await P.apagar(este); P.fechar("Modelo apagado."); } catch (e) { falhou(e); } } });
 }
 async function abrirUso() { const x = await P.abrir(id); await usar(folha, JSON.parse(x.info), deB64(x.docx), () => P.fechar()); }
