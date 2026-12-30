@@ -135,12 +135,99 @@
     };
   }
 
-  function gerarPdf(layout, dados, fundos, area) {
+  // The letterhead picture was taken from the original Word page, and in models with an automatic list the
+  // list marks ("a)", "b)") stayed printed on it. The PDF writes its own marks, so they showed up twice.
+  // Here the leftover marks are erased: only small dark letters, only in the column where the list marks go
+  // and only in the area of the page that belongs to the text (never the letterhead itself).
+  function zonasDeLista(layout, area) {
+    const itens = layout.blocks.filter((b) => b.t === "p" && b.num);
+    if (!itens.length) return null;
+    const lados = itens.map((b) => {
+      const il = b.il || 0, fi = Math.min(0, b.fi || 0);
+      return [il + fi - 30, il + Math.max(40, String(b.num).length * 9 + 20)];
+    });
+    const topos = (layout.topoTexto || []).filter((t) => t != null), resto = topos.slice(1);
+    const topo = (t) => Math.max(area.topo, t != null ? t - 4 : 0);
+    return {
+      x0: layout.margins.l + Math.min(...lados.map((l) => l[0])), x1: layout.margins.l + Math.max(...lados.map((l) => l[1])),
+      // the picture of page 1 and the one used for all the other pages
+      topos: [topo(topos[0]), topo(resto.length ? Math.min(...resto) : null)], base: area.base,
+    };
+  }
+  // px: RGBA bytes of the picture; esc: pixels per point. Returns how many marks were erased.
+  function apagarMarcas(px, larg, alt, esc, x0, y0, x1, y1) {
+    const X0 = Math.max(0, Math.floor(x0 * esc)), X1 = Math.min(larg, Math.ceil(x1 * esc));
+    const Y0 = Math.max(0, Math.floor(y0 * esc)), Y1 = Math.min(alt, Math.ceil(y1 * esc));
+    const w = X1 - X0, h = Y1 - Y0;
+    if (w <= 0 || h <= 0) return 0;
+    const escuro = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = ((y + Y0) * larg + x + X0) * 4, a = Math.max(px[p], px[p + 1], px[p + 2]), b = Math.min(px[p], px[p + 1], px[p + 2]);
+      if (a < 150 && a - b < 50) escuro[y * w + x] = 1;
+    }
+    const folga = Math.max(8, Math.ceil(2 * esc)), caixas = []; // 8 px: the picture blurs up to there around a letter
+    for (let i = 0; i < escuro.length; i++) {
+      if (escuro[i] !== 1) continue;
+      let ax = w, ay = h, bx = 0, by = 0; const fila = [i]; escuro[i] = 2;
+      while (fila.length) {
+        const q = fila.pop(), x = q % w, y = (q - x) / w;
+        if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h && escuro[ny * w + nx] === 1) { escuro[ny * w + nx] = 2; fila.push(ny * w + nx); }
+        }
+      }
+      // touching the edge of the column means it is part of something bigger (a line, a drawing): leave it alone
+      if (ax === 0 || ay === 0 || bx === w - 1 || by === h - 1) continue;
+      if (bx - ax > 18 * esc || by - ay > 18 * esc) continue;
+      caixas.push([ax + X0 - folga, ay + Y0 - folga, bx + X0 + folga, by + Y0 + folga]);
+    }
+    // letters of the same mark ("a" and ")") are erased as one box, so one never leaves its edge as "paper" of the other
+    for (let i = 0; i < caixas.length; i++) for (let j = i + 1; j < caixas.length; j++) {
+      const a = caixas[i], b = caixas[j];
+      if (a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]) {
+        caixas[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+        caixas.splice(j, 1); i = -1; break;
+      }
+    }
+    // filled with the paper colour found on the four sides, the nearest side counting more (keeps a light watermark behind it)
+    caixas.forEach(([ax, ay, bx, by]) => {
+      ax = Math.max(1, ax); bx = Math.min(larg - 2, bx); ay = Math.max(1, ay); by = Math.min(alt - 2, by);
+      for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) {
+        const p = (y * larg + x) * 4;
+        const lados = [[y * larg + ax - 1, x - ax + 1], [y * larg + bx + 1, bx - x + 1], [(ay - 1) * larg + x, y - ay + 1], [(by + 1) * larg + x, by - y + 1]];
+        let peso = 0; const soma = [0, 0, 0];
+        lados.forEach(([q, dist]) => { const k = 1 / (dist * dist); peso += k; for (let c = 0; c < 3; c++) soma[c] += px[q * 4 + c] * k; });
+        for (let c = 0; c < 3; c++) px[p + c] = Math.round(soma[c] / peso);
+      }
+    });
+    return caixas.length;
+  }
+  async function limparFundos(layout, fundos, area) {
+    const z = zonasDeLista(layout, area);
+    if (!z) return fundos;
+    return Promise.all(fundos.map(async (url, i) => {
+      if (!url) return url;
+      try {
+        const img = new Image(); img.src = url; await img.decode();
+        const tela = document.createElement("canvas"); tela.width = img.naturalWidth; tela.height = img.naturalHeight;
+        const c = tela.getContext("2d", { willReadFrequently: true }); c.drawImage(img, 0, 0);
+        const dados = c.getImageData(0, 0, tela.width, tela.height);
+        const n = apagarMarcas(dados.data, tela.width, tela.height, tela.width / layout.page.w, z.x0, z.topos[fundos.length === 1 ? 0 : Math.min(i, 1)], z.x1, z.base);
+        if (!n) return url;
+        c.putImageData(dados, 0, 0);
+        return tela.toDataURL("image/jpeg", 0.95);
+      } catch (e) { console.error(e); return url; } // never stop the document because of this
+    }));
+  }
+
+  async function gerarPdf(layout, dados, fundos, area) {
     pdfMake.fonts = ARQUIVOS_FONTES;
+    const limpos = await limparFundos(layout, fundos, area);
     return new Promise((ok, erro) => {
-      try { pdfMake.createPdf(documento(layout, dados, fundos, area)).getBlob(ok); } catch (e) { erro(e); }
+      try { pdfMake.createPdf(documento(layout, dados, limpos, area)).getBlob(ok); } catch (e) { erro(e); }
     });
   }
 
-  global.PdfModelo = { gerarPdf, documento, preencher };
+  global.PdfModelo = { gerarPdf, documento, preencher, limparFundos };
 })(window);
