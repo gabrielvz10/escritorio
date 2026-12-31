@@ -364,7 +364,7 @@ function pintarMudar() { // with many models this part stays short
   if (muitos) { const b = el("button", "ver-t", todos ? "Mostrar menos" : "Ver todos (" + proprios.length + ")"); b.type = "button"; b.addEventListener("click", () => { todos = !todos; pintarMudar(); }); $("mudar").append(b); }
 }
 let gerador = null;
-function abrirGerador(oque) { if (gerador) return; gerador = el("iframe", "gerador"); gerador.title = "Gerador de contratos"; gerador.src = "gerador/index.html?v=4#" + oque; document.body.append(gerador); document.body.style.overflow = "hidden"; }
+function abrirGerador(oque) { if (gerador) return; gerador = el("iframe", "gerador"); gerador.title = "Gerador de contratos"; gerador.src = "gerador/index.html?v=5#" + oque; document.body.append(gerador); document.body.style.overflow = "hidden"; }
 const lerCabeca = async (id) => { const s = await getDoc(doc(fs, "modelos", id)); return s.exists() ? s.data() : null; };
 async function tirarPedacos(id, partes) { for (const [n, q] of Object.entries(partes || {})) for (let k = 0; k < q; k++) await deleteDoc(doc(fs, "modelos", id, "partes", n + "__" + k)); }
 async function porPedacos(id, n, b64) { for (let k = 0; k * CHUNK < b64.length; k++) await setDoc(doc(fs, "modelos", id, "partes", n + "__" + k), { d: b64.slice(k * CHUNK, (k + 1) * CHUNK) }); }

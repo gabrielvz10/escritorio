@@ -37,7 +37,7 @@ export const pareceCom = (s) => { const t = s.trim(); for (const [k, r] of CARA)
 export const lacuna = (s) => /^(?:R\$\s?)?[xX_.…\-/()\s]{3,}$/.test(s);
 export const daLacuna = (antes, s) => { const r = antes.split(/[_,;⟧]/).pop().trim(), tipo = /^R\$/.test(s) ? "valor" : tipoDoRotulo(r); return { tipo, rotulo: TIPOS[tipo].p || (/:$/.test(r) && r.length < 60 ? r.slice(0, -1).trim() : "") }; };
 export const extensoDe = (tipo, s) => (tipo === "valor" ? !s || /\(/.test(s) : tipo === "data" ? /[a-zç]{4}/i.test(s || "") : undefined);
-export const tipoDoRotulo = (r) => { const s = r.toLocaleLowerCase("pt-BR"); return /\bcpf\b/.test(s) ? "cpf" : /cnpj/.test(s) ? "cnpj" : /\brg\b/.test(s) ? "rg" : /telefone|celular|whats/.test(s) ? "telefone" : /e-?mail/.test(s) ? "email" : /endere/.test(s) ? "endereco" : /processo/.test(s) ? "processo" : /valor|honor|preço/.test(s) ? "valor" : /^data|\bdata\b|vencimento/.test(s) ? "data" : /assina|advogad/.test(s) ? "advogado" : /nome|cliente|contratante|outorgante/.test(s) ? "nome" : "texto"; };
+export const tipoDoRotulo = (r) => { const s = r.toLocaleLowerCase("pt-BR"); return /\bcpf\b/.test(s) ? "cpf" : /cnpj/.test(s) ? "cnpj" : /\brg\b/.test(s) ? "rg" : /telefone|celular|whats/.test(s) ? "telefone" : /e-?mail/.test(s) ? "email" : /endere/.test(s) ? "endereco" : /processo/.test(s) ? "processo" : /valor|honor|preço/.test(s) ? "valor" : /^data|\bdata\b|vencimento/.test(s) ? "data" : /\boab\b|assina|advogad/.test(s) && !/\bnome\b/.test(s) ? "texto" : /nome|cliente|contratante|outorgante/.test(s) ? "nome" : "texto"; };
 
 // Every place where these words are. Money is taken whole: who writes "5.000" means "R$ 5.000,00 (cinco mil reais)", never the end of "15.000" nor the start of "5.000.000".
 const DINHEIRO = /R\$\s?\d[\d.]*(?:,\d{2})?(?:\s*\([^)]*(?:real|reais|centavos?)[^)]*\))?|\d[\d.]*(?:,\d{2})?\s*\([^)]*(?:real|reais|centavos?)[^)]*\)/gi;
@@ -50,9 +50,10 @@ export function lugares(d, texto) {
   return out;
 }
 // What kind of answer it is, from the name the person gave and the words that are there today. In doubt, any text is accepted.
+// The list of who signs is never guessed: a document may name a lawyer from outside. It is there for who picks it in "Mudar".
 export function tipoDe(nome, l, antes) {
   const n = tipoDoRotulo(nome), t = l[0].texto; if (/extenso|\bcidade\b|\blocal\b/i.test(nome)) return "texto";
-  if (lacuna(t)) { const v = n === "texto" ? daLacuna(antes, t).tipo : n; return v === "advogado" && !advogados().length ? "texto" : v === "nome" && !/\bnome\b/i.test(nome) ? "texto" : v; }
+  if (lacuna(t)) { const v = n === "texto" ? daLacuna(antes, t).tipo : n; return v === "nome" && !/\bnome\b/i.test(nome) ? "texto" : v; }
   if (l.every((x) => x.dinheiro)) return "valor"; const p = pareceCom(t); if (n === "rg") return "rg"; if (["cpf", "cnpj", "email", "telefone", "data", "processo"].includes(p)) return p;
-  if (n === "advogado" && /\bOAB\b/.test(t) && advogados().length) return "advogado"; return n === "endereco" || p === "endereco" ? "endereco" : p === "nome" || /\bnome\b/i.test(nome) ? "nome" : "texto";
+  return n === "endereco" || p === "endereco" ? "endereco" : p === "nome" || /\bnome\b/i.test(nome) ? "nome" : "texto";
 }

@@ -1,9 +1,9 @@
 // Making a model, one step at a time: the document, the letterhead, what changes, and a test before saving.
-import { el, campo, recado, limpar, $ } from "./comum.js?v=4";
+import { el, campo, recado, limpar, $ } from "./comum.js?v=5";
 import { abrir, abrirModelo, salvar, mostrar, soTexto, paragrafos, marcar, trocarCampos, usados, temTimbre, aplicarTimbre, deTexto, TOKEN } from "../../pdf/word/word.js?v=3";
-import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=4";
-import { criarTimbre, amostra } from "./timbre.js?v=4";
-import { formulario, baixar } from "./preencher.js?v=4";
+import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=5";
+import { criarTimbre, amostra } from "./timbre.js?v=5";
+import { formulario, baixar } from "./preencher.js?v=5";
 
 const PASSOS = ["Documento", "Timbre", "O que muda", "Testar"], cel = () => matchMedia("(max-width: 900px)").matches;
 // {NOME DO CLIENTE} asks "Nome do cliente"; CPF, RG and the like stay in capitals
@@ -56,7 +56,7 @@ export function editor(host, o) {
   // The PDF is read here and becomes a Word file; from then on it is the same as if a Word had been sent.
   async function enviarPdf(f) {
     if (f.size > 25e6) return falha("Esse PDF tem " + Math.round(f.size / 1e6) + " MB, e o limite é 25 MB. Envie só as páginas do contrato."); if (lendo) return; lendo = true; falha("Lendo o PDF…", true);
-    try { const { dePdf } = await import("./de-pdf.js?v=4"), r = await dePdf(await f.arrayBuffer()); await receber(r.bytes); E.origem = "word"; E.pdf = true; E.arquivo = f.name; if (!E.nome) E.nome = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 120); falha(""); p0(); recado("PDF recebido. Confira se o texto ficou certo."); }
+    try { const { dePdf } = await import("./de-pdf.js?v=5"), r = await dePdf(await f.arrayBuffer()); await receber(r.bytes); E.origem = "word"; E.pdf = true; E.arquivo = f.name; if (!E.nome) E.nome = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 120); falha(""); p0(); recado("PDF recebido. Confira se o texto ficou certo."); }
     catch (e) { console.error(e); falha(e.name === "PasswordException" ? "Esse PDF tem senha. Abra com a senha, imprima salvando como PDF e envie o novo." : e.code === "sem-texto" ? "Esse PDF é uma foto do papel, sem texto que dê para ler. Envie o arquivo do Word, ou use Escrever ou colar o texto." : e.code === "letras" ? "Não consegui ler as letras desse PDF. Envie o arquivo do Word, ou use Escrever ou colar o texto." : e.code === "longo" ? "Esse PDF tem mais de 60 páginas. Envie só as páginas do contrato." : "Não consegui abrir esse PDF. Confira se o arquivo abre no seu aparelho e tente de novo."); } finally { lendo = false; }
   }
   const emTexto = () => paragrafos(E.d).filter((p) => p.parte === "document").length ? [...E.d.xml.document.getElementsByTagName("w:p")].map((p) => p.textContent.replace(TOKEN, (m, id, g) => "{" + (g ? acha(Number(id)).rotulo.toLocaleUpperCase("pt-BR") : acha(Number(id)).rotulo) + "}")).join("\n") : "";
