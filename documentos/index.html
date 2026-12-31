@@ -72,10 +72,15 @@ button:disabled { opacity: 0.55; cursor: default; }
 .status { font-size: 0.9rem; color: var(--muted); }
 
 .cab-b { display: flex; gap: 8px; } .fazer { display: flex; flex-direction: column; gap: 14px; margin-bottom: 26px; } .fazer-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; } .fazer h2, .usar-t { margin: 0; font-size: 1.25rem; } .fazer .hint { margin: 2px 0 0; }
-.cartas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .cartas:empty { display: none; } .carta { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 10px 16px; } .carta b, .carta small { display: block; overflow-wrap: anywhere; } .carta small { color: var(--muted); font-size: .85rem; } .carta .muda { flex: none; }
 .proprios { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; } .linha-m { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: 14px; } .linha-m:first-child { border-top: 0; } .linha-m .modelo { border: 0 !important; flex: 1; min-width: 0; overflow-wrap: anywhere; } .linha-m .muda { flex: none; } .linha-m { flex-direction: column; align-items: stretch; padding: 0 0 14px; } .linha-m .modelo { border-radius: 14px !important; } .por-estado { display: flex; gap: 8px; padding: 0 16px; } .por-estado select { flex: 1; } .por-estado button { flex: none; min-height: 44px; }
 .gerador { position: fixed; inset: 0; z-index: 60; width: 100%; height: 100%; border: 0; background: var(--bg); }
-@media (max-width: 760px) { .cartas { grid-template-columns: minmax(0, 1fr); } .fazer .cab-b { width: 100%; } .cab-b button { flex: 1; min-height: 46px; } .carta .muda { min-height: 44px; } }
+@media (max-width: 760px) { .fazer .cab-b { width: 100%; } .cab-b button { flex: 1; min-height: 46px; } .com-x .muda { min-height: 44px; } }
+
+.lixo { flex: none; width: 40px; height: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; color: var(--muted); } .lixo:hover, .lixo:focus-visible { color: var(--bad); border-color: var(--line); }
+.apagar-dlg { width: min(460px, calc(100vw - 24px)); } .apagar-dlg h2 { font-size: 1.25rem; margin-bottom: 8px; outline: none; } .apagar-dlg p { color: var(--muted); overflow-wrap: anywhere; } .apagar-dlg .erro { color: var(--bad); margin-top: 12px; } .apagar-dlg .dlg-pe { margin-top: 22px; } .apaga { background: #b3362c; border-color: #b3362c; color: #fff; } .apaga:hover { border-color: #d9584d; }
+@media (max-width: 760px) { .lixo { width: 44px; height: 44px; } .apagar-dlg .dlg-pe { flex-direction: column-reverse; } .apagar-dlg .dlg-pe button { width: 100%; min-height: 48px; } }
+.com-x { display: flex; align-items: center; min-width: 0; padding-right: 8px; } .com-x:hover { background: var(--cab, var(--bg)); } .com-x .modelo { flex: 1; min-width: 0; background: none !important; } .com-x .muda { flex: none; margin: 0 4px 0 8px; } .lista .com-x + .com-x { border-top: 1px solid var(--line); } .nenhum { color: var(--muted); }
+.apagar-dlg { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 24px; } .apagar-dlg::backdrop { background: rgba(0, 0, 0, .7); } .apagar-dlg p { margin: 0; } .dlg-pe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; } .apagar-dlg .varias { flex-direction: column; } .apagar-dlg .varias button { width: 100%; min-height: 46px; }
 
 /* Sheet */
 .sheet { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column;
@@ -187,8 +192,7 @@ textarea { resize: vertical; min-height: 70px; }
   </header>
 
   <section class="fazer" id="fazer" hidden>
-    <div class="fazer-topo"><div><h2>Adicionar ou mudar modelos</h2><p class="hint">Aqui você prepara os documentos que o escritório usa.</p></div><div class="cab-b"><button type="button" id="btn-timbres">Timbres</button><button type="button" class="primary" id="btn-novo">Adicionar modelo</button></div></div>
-    <div class="cartas" id="mudar"></div>
+    <div class="fazer-topo"><div><h2>Adicionar modelos</h2><p class="hint">Aqui você prepara os documentos que o escritório usa.</p></div><div class="cab-b"><button type="button" id="btn-timbres">Timbres</button><button type="button" class="primary" id="btn-novo">Adicionar modelo</button></div></div>
   </section>
   <h2 class="usar-t" id="usar-t" hidden>Usar um modelo</h2>
 
@@ -269,7 +273,7 @@ const formatarProcesso = (t) => { const s = limpa(t), n = L.soDigitos(s); return
 const lerValor = (t) => { const n = L.lerValor(t); return n < 1e12 ? n : NaN; };
 const anoCerto = (v) => /^(19|20|21)\d\d-/.test(v || "");
 
-let usuario = null, estadoAtual = "ES", disponiveis = {};
+let usuario = null, estadoAtual = "ES", disponiveis = {}, lido = false;
 const cacheModelo = {};
 
 // ---------- scripts loaded only when needed ----------
@@ -314,9 +318,8 @@ async function abrirArquivosModelo(id, uf) {
   return (cacheModelo[chave] = { docx, layout, fundos });
 }
 async function verDisponiveis() {
-  disponiveis = {};
   try {
-    const s = await getDocs(collection(fs, "modelos"));
+    const s = await getDocs(collection(fs, "modelos")); disponiveis = {};
     s.docs.forEach((d) => { disponiveis[d.id] = d.data(); });
     $("status").hidden = true;
   } catch (e) {
@@ -325,7 +328,7 @@ async function verDisponiveis() {
       ? "Seu e-mail não tem acesso aos modelos. Peça ao Gabriel para liberar."
       : "Não consegui carregar os modelos. Verifique a internet.";
   }
-  renderLista(); lerProprios();
+  lido = true; renderLista(); lerProprios();
 }
 
 // ---------- the models the office adds by itself (folder gerador) ----------
@@ -338,7 +341,29 @@ async function lerInfo(id, d) { const n = arquivoProprio(d, "info.json"); return
 async function lerProprios() {
   const ids = Object.keys(disponiveis).filter((id) => id.startsWith("proprio-") && arquivoProprio(disponiveis[id], "info.json"));
   proprios = (await Promise.all(ids.map(async (id) => { try { return { id, ...JSON.parse(await lerInfo(id, disponiveis[id])) }; } catch (e) { console.error(e); return null; } }))).filter(Boolean).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  $("fazer").hidden = $("usar-t").hidden = !window.Acesso.tudo; if (window.Acesso.tudo) pintarMudar(); renderLista(); pintarSemEstado();
+  $("fazer").hidden = $("usar-t").hidden = !window.Acesso.tudo; renderLista(); pintarSemEstado();
+}
+// ---------- deleting ----------
+// The bin beside each model only asks: nothing is deleted by one wrong tap.
+// An added model is really deleted. The office's first models serve several states: "apagado-ES" in the record takes it out of that tab, and its files stay.
+const apagado = (m, uf) => { const d = disponiveis[m.id]; return !!d && "apagado-" + uf in (d.partes || {}); };
+async function apagarAntigo(m, ufs) { const d = await lerCabeca(m.id), partes = { ...((d && d.partes) || {}) }; ufs.forEach((u) => { partes["apagado-" + u] = 0; }); await setDoc(doc(fs, "modelos", m.id), { partes, atualizadoEm: new Date().toISOString(), por: usuario.email }); }
+function lixo(nome, perguntar) { const b = el("button", "lixo"); b.type = "button"; b.title = "Apagar"; b.setAttribute("aria-label", "Apagar " + nome); b.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5"/></svg>'; b.addEventListener("click", perguntar); return b; }
+function comBotoes(cartao, nome, perguntar, mudar) { if (!window.Acesso.tudo) return cartao; const x = el("div", "com-x"); x.append(cartao); if (mudar) { const b = el("button", "muda", "Mudar"); b.type = "button"; b.setAttribute("aria-label", "Mudar " + nome); b.addEventListener("click", mudar); x.append(b); } x.append(lixo(nome, perguntar)); return x; }
+const proprioComBotoes = (m) => comBotoes(cartaoProprio(m), m.nome, () => apagarProprio(m), () => abrirGerador("mudar=" + m.id));
+const apagarProprio = (m) => perguntarApagar("“" + m.nome + "” sai da lista de toda a equipe. Não dá para desfazer.", [["Sim, apagar", () => window.Proprios.apagar(m.id)]]);
+function apagarDoSistema(m) {
+  const ufs = m.estados.filter((u) => !apagado(m, u)), uf = estadoAtual, aqui = nomeEstado(uf); if (ufs.length < 2) return perguntarApagar("“" + m.titulo + "” sai da lista de toda a equipe.", [["Sim, apagar", () => apagarAntigo(m, [uf])]]);
+  perguntarApagar("“" + m.titulo + "” aparece em " + ufs.length + " estados. De onde você quer apagar?", [["Só de " + aqui, () => apagarAntigo(m, [uf])], ["De todos os estados", () => apagarAntigo(m, ufs)]]);
+}
+function perguntarApagar(texto, opcoes) {
+  const d = el("dialog", "apagar-dlg"), er = el("p", "erro"), pe = el("div", "dlg-pe"), nao = el("button", null, "Cancelar"); er.hidden = true; er.setAttribute("role", "alert"); nao.type = "button"; nao.addEventListener("click", () => d.close());
+  const bs = opcoes.map(([rotulo, fazer]) => { const b = el("button", "apaga", rotulo); b.type = "button"; b.addEventListener("click", async () => {
+    const todosB = [nao, ...bs]; todosB.forEach((x) => { x.disabled = true; }); b.textContent = "Apagando…"; er.hidden = true;
+    try { await fazer(); await verDisponiveis(); d.close(); toast("Modelo apagado."); }
+    catch (e) { console.error(e); todosB.forEach((x) => { x.disabled = false; }); b.textContent = rotulo; er.textContent = e.code === "permission-denied" ? "Você não tem permissão para isso." : "Não consegui apagar. Tente de novo."; er.hidden = false; }
+  }); return b; });
+  if (bs.length > 1) { pe.classList.add("varias"); pe.append(...bs, nao); } else pe.append(nao, ...bs); d.append(el("h2", null, "Apagar este modelo?"), el("p", null, texto), er, pe); d.addEventListener("close", () => d.remove()); d.addEventListener("cancel", (e) => { if (nao.disabled) e.preventDefault(); }); document.body.append(d); d.showModal(); nao.focus();
 }
 const nomeEstado = (uf) => (C.ESTADOS.find((e) => e.id === uf) || {}).nome, contaCampos = (m, fim = "") => (!m.campos.length ? "Pronto para baixar" : m.campos.length + (m.campos.length === 1 ? " campo" : " campos") + fim);
 function cartaoProprio(m) { const b = el("button", "modelo"); b.type = "button"; if (nomeEstado(m.estado)) b.append(el("span", "tipo", "Adicionado")); b.append(el("h3", null, m.nome), el("span", "meta", contaCampos(m, " para preencher"))); b.addEventListener("click", () => abrirGerador("usar=" + m.id)); return b; }
@@ -346,7 +371,7 @@ function cartaoProprio(m) { const b = el("button", "modelo"); b.type = "button";
 function pintarSemEstado() {
   const l = proprios.filter((m) => !nomeEstado(m.estado)), pode = window.Acesso.tudo; $("proprios").hidden = !l.length; $("proprios-dica").hidden = !pode;
   $("lista-proprios").replaceChildren(...l.map((m) => {
-    const x = el("div", "linha-m"); x.append(cartaoProprio(m)); if (!pode) return x;
+    const x = el("div", "linha-m"); x.append(proprioComBotoes(m)); if (!pode) return x;
     const q = el("div", "por-estado"), s = el("select"), b = el("button", "primary", "Salvar"), o = el("option", null, "Escolha o estado"); o.value = ""; s.setAttribute("aria-label", "Estado de " + m.nome); s.append(o, ...C.ESTADOS.map((e) => { const y = el("option", null, e.nome); y.value = e.id; return y; })); b.type = "button";
     s.addEventListener("change", () => { s.classList.remove("invalido"); $("toast").hidden = true; });
     b.addEventListener("click", async () => {
@@ -357,11 +382,6 @@ function pintarSemEstado() {
     });
     q.append(s, b); x.append(q); return x;
   }));
-}
-let todos = false; const CABEM = 4;
-function pintarMudar() { // with many models this part stays short
-  const muitos = proprios.length > CABEM + 1; $("mudar").replaceChildren(...(muitos && !todos ? proprios.slice(0, CABEM) : proprios).map((m) => { const c = el("div", "carta"), d = el("div"), x = el("button", "muda", "Mudar"); d.append(el("b", null, m.nome), el("small", null, (nomeEstado(m.estado) || "Sem estado") + " · " + contaCampos(m))); x.type = "button"; x.setAttribute("aria-label", "Mudar " + m.nome); x.addEventListener("click", () => abrirGerador("mudar=" + m.id)); c.append(d, x); return c; }));
-  if (muitos) { const b = el("button", "ver-t", todos ? "Mostrar menos" : "Ver todos (" + proprios.length + ")"); b.type = "button"; b.addEventListener("click", () => { todos = !todos; pintarMudar(); }); $("mudar").append(b); }
 }
 let gerador = null;
 function abrirGerador(oque) { if (gerador) return; gerador = el("iframe", "gerador"); gerador.title = "Gerador de contratos"; gerador.src = "gerador/index.html?v=7#" + oque; document.body.append(gerador); document.body.style.overflow = "hidden"; }
@@ -397,7 +417,7 @@ async function enviarPacote(arquivo) {
     const arquivos = Object.keys(zip.files).filter((n) => n.startsWith(id + "/") && !zip.files[n].dir);
     if (!arquivos.length) continue;
     st.textContent = "Enviando " + id + "…";
-    const partes = {};
+    const partes = {}, velho = await lerCabeca(id); for (const n of Object.keys((velho && velho.partes) || {})) if (n.startsWith("apagado-")) partes[n] = 0; // what was deleted stays deleted
     for (const caminho of arquivos) {
       const nome = caminho.slice(id.length + 1);
       const b64 = await zip.files[caminho].async("base64");
@@ -427,16 +447,18 @@ function renderTabs() {
 }
 function renderLista() {
   const box = $("lista"); box.replaceChildren();
-  C.MODELOS.filter((m) => m.estados.includes(estadoAtual)).forEach((m) => {
+  if (!lido) return; // what was deleted is only known after reading
+  C.MODELOS.filter((m) => m.estados.includes(estadoAtual) && !apagado(m, estadoAtual)).forEach((m) => {
     const b = el("button", "modelo"); b.type = "button";
     b.append(el("span", "tipo", m.tipo), el("h3", null, m.titulo));
     const nCampos = m.grupos.reduce((s, g) => s + g[1].length, 0);
     b.appendChild(el("span", "meta", nCampos + (nCampos === 1 ? " campo para preencher" : " campos para preencher")));
-    if (!disponiveis[m.id]) b.appendChild(el("span", "faltando", "Modelo ainda não enviado ao sistema."));
+    if (!Object.keys((disponiveis[m.id] || {}).partes || {}).some((n) => /docx$/.test(n))) b.appendChild(el("span", "faltando", "Modelo ainda não enviado ao sistema."));
     b.addEventListener("click", () => abrirModelo(m));
-    box.appendChild(b);
+    box.appendChild(comBotoes(b, m.titulo, () => apagarDoSistema(m)));
   });
-  box.append(...proprios.filter((m) => m.estado === estadoAtual).map(cartaoProprio));
+  box.append(...proprios.filter((m) => m.estado === estadoAtual).map(proprioComBotoes));
+  if (!box.children.length) box.append(el("p", "nenhum", "Nenhum modelo neste estado."));
 }
 
 // ---------- form ----------
