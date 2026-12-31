@@ -1,9 +1,9 @@
 // Making a model, one step at a time: the document, the letterhead, what changes, and a test before saving.
-import { el, campo, recado, limpar, $ } from "./comum.js?v=5";
+import { el, campo, recado, limpar, $ } from "./comum.js?v=6";
 import { abrir, abrirModelo, salvar, mostrar, soTexto, paragrafos, marcar, trocarCampos, usados, temTimbre, aplicarTimbre, deTexto, TOKEN } from "../../pdf/word/word.js?v=3";
-import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=5";
-import { criarTimbre, amostra } from "./timbre.js?v=5";
-import { formulario, baixar } from "./preencher.js?v=5";
+import { TIPOS, lugares, tipoDe, extensoDe, tipoDoRotulo, lacuna, exemplo, escrito, advogados } from "./campos.js?v=6";
+import { criarTimbre, amostra } from "./timbre.js?v=6";
+import { formulario, baixar, ehPdf, lerPdf, mostrarPdf } from "./preencher.js?v=6";
 
 const PASSOS = ["Documento", "Timbre", "O que muda", "Testar"], cel = () => matchMedia("(max-width: 900px)").matches;
 // {NOME DO CLIENTE} asks "Nome do cliente"; CPF, RG and the like stay in capitals
@@ -13,7 +13,7 @@ const PALAVRA = /(?:R\$\s?)?(?:(?:\(\s?_+\s?\)\s?)?_+(?:\s?[.,\-/]\s?_+)+|_{3,}|
 
 // o: { modelo, bytes, timbres(), guardarTimbre(t), guardar(m, bytes), sair(), apagar() }
 export function editor(host, o) {
-  const E = { nome: "", estado: "", campos: [], timbre: null, d: null, origem: "", antes: {}, ...(o.modelo ? JSON.parse(JSON.stringify(o.modelo)) : {}) }; E.antes = {};
+  const E = { nome: "", estado: "", campos: [], timbre: null, d: null, origem: "", antes: {}, ...(o.modelo ? JSON.parse(JSON.stringify(o.modelo)) : {}) }; E.antes = {}; E.cru = null; E.so = ""; E.guardar = !!o.modelo && !E.campos.length;
   let guardadas = []; // questions that left with the old letterhead: they come back if it does
   let trocado = !!o.modelo && !!E.timbre && E.timbre !== "word"; // saved with another letterhead: the first one is no longer in the file
   let passo = 0, sel = null, form = null, mexeu = false, valores = {};
@@ -28,22 +28,41 @@ export function editor(host, o) {
   async function ir(n) { if (andando) return; andando = true; try { await irPara(n); } finally { andando = false; } }
   async function irPara(n) {
     falha(""); if (n > 0 && !(await podeSair(n))) return; passo = n; sel = form = null; if (n === 3) valores = Object.fromEntries(E.campos.map((c) => [c.id, valores[c.id] || exemplo(c, E.campos.filter((x) => x.tipo === "nome").indexOf(c))]));
-    trilha.replaceChildren(...PASSOS.map((p, i) => el("li" + (i < n ? ".feito" : ""), { ariaCurrent: i === n ? "step" : "false" }, i < n || (o.modelo && i !== n) ? el("button.liso", { onclick: () => ir(i) }, el("i", i < n ? "✓" : String(i + 1)), el("span", p)) : [el("i", String(i + 1)), el("span", p)]))); corpo.className = "ed-corpo p" + n; await [p0, p1, p2, p3][n](); corpo.scrollTop = 0;
-    pe.replaceChildren(erro, n ? el("button", { onclick: () => ir(n - 1) }, "Voltar") : el("span"), el("button.primary", { onclick: n === 3 ? fim : () => ir(n + 1) }, n === 3 ? "Salvar modelo" : "Continuar")); pe.querySelector(".primary").id = "ed-ir";
+    moldura(); corpo.className = "ed-corpo p" + n; await [p0, p1, p2, p3][n](); corpo.scrollTop = 0;
   }
   async function podeSair(n) {
     await fila; // the letterhead just chosen has to be in the file already
-    if (passo === 0) { if (texto && !(await lerTexto())) return false; if (!E.d) return falha("Envie o arquivo ou escreva o texto para continuar."); if (!E.nome.trim()) { falha("Dê um nome para o modelo."); return false; } }
+    if (passo === 0) { if (texto && !(await lerTexto())) return false; if (!E.d && !(E.guardar && E.cru)) return falha("Envie o arquivo ou escreva o texto para continuar."); if (!E.nome.trim()) { falha("Dê um nome para o modelo."); return false; } }
     if (passo === 2 && n === 3 && nova.nome.trim() && nova.texto.trim()) return falha("Falta clicar em Adicionar para incluir “" + nova.nome.trim() + "”. Se não quer mais, apague o que escreveu.");
-    if (n === 3 && !E.campos.length) return falha("Adicione pelo menos uma coisa para trocar. Exemplo: o nome do contratante."); return true;
+    if (n === 3 && !E.campos.length) return falha("Adicione pelo menos uma coisa para trocar. Se não precisa trocar nada, volte ao passo 1 e marque Guardar do jeito que está."); return true;
   }
+
+  // ---------- kept as it came ----------
+  // E.guardar: nothing changes in it, it is only kept to be downloaded. E.cru: the very file that was sent. E.so: why its words can't be changed, when they can't.
+  const porTexto = () => !!texto || (E.origem === "texto" && !E.cru), ultimo = () => (!E.guardar ? 3 : porTexto() ? 1 : 0);
+  const dito = el("p");
+  function moldura() {
+    dito.textContent = E.guardar ? "Ele fica guardado sem trocar nada. A equipe abre e baixa quando precisar." : "Pode ser um que já está preenchido com os dados de um cliente. No passo 3 você diz o que quer trocar.";
+    const n = passo, fimJa = n === ultimo(); trilha.style.display = ultimo() ? "" : "none";
+    trilha.replaceChildren(...PASSOS.slice(0, ultimo() + 1).map((p, i) => el("li" + (i < n ? ".feito" : ""), { ariaCurrent: i === n ? "step" : "false" }, i < n || (o.modelo && i !== n) ? el("button.liso", { onclick: () => ir(i) }, el("i", i < n ? "✓" : String(i + 1)), el("span", p)) : [el("i", String(i + 1)), el("span", p)])));
+    pe.replaceChildren(erro, n ? el("button", { onclick: () => ir(n - 1) }, "Voltar") : el("span"), el("button.primary", { onclick: fimJa ? acabar : () => ir(n + 1) }, fimJa ? "Salvar modelo" : "Continuar")); pe.querySelector(".primary").id = "ed-ir";
+  }
+  async function acabar() { if (andando || lendo) return; andando = true; try { if (E.guardar && !(await podeSair(passo + 1))) return; await fim(); } finally { andando = false; } }
+  async function escolher0(v) {
+    if (lendo || v === !!E.guardar) return; E.guardar = v; mexeu = true; falha("");
+    if (texto) { if (v && E.fonte && texto.dataset.lido === texto.value.trim()) texto.value = E.fonte; delete texto.dataset.lido; moldura(); return; }
+    if (!v && E.cru && !(E.d && E.campos.length)) { if (ehPdf(E.cru)) { await converter(); return; } try { await receber(E.cru); } catch (e) { console.error(e); E.guardar = true; falha("Não consegui ler o texto desse Word."); } }
+    p0();
+  }
+  const escolha0 = () => { const l = (v, t, s, no) => el("label.timbre", el("input", { type: "radio", name: "destino", checked: !!E.guardar === v, disabled: !!no, onchange: () => escolher0(v) }), el("span", el("b", t), el("small", s))); return el("fieldset.escolha", el("legend", "O que você quer fazer com ele?"), el("div.timbres", l(false, "Trocar alguns dados", E.so || "Nome, CPF, valor. A equipe responde e o documento sai pronto.", E.so), l(true, "Guardar do jeito que está", "Não troca nada. Fica na lista para abrir e baixar quando precisar."))); };
+
 
   // ---------- 1. the document ----------
   let texto = null, rascunho = "", lendo = false; // rascunho: what was typed before going to look at the other option
   async function receber(bytes) {
     const d = await abrirModelo(bytes); if (paragrafos(d).filter((p) => p.parte === "document").map((p) => p.texto).join("").trim().length < 15) throw Object.assign(new Error("sem texto"), { code: "sem-texto" }); E.d = d; trocado = false; E.antes = {}; mexeu = true; const velhos = E.campos; E.campos = []; guardadas = [];
     // {Nome do cliente} typed in the file becomes a question by itself; one with a known name comes back as it was
-    for (const p of paragrafos(d)) for (let m; (m = p.texto.match(/\{\{?\s*([^{}\u27e6\u27e7]{1,80}?)\s*\}\}?/)); ) { const r = m[1].replace(/[_\s]+/g, " "), igual = (c) => igualar(c.rotulo) === igualar(r); let c = E.campos.find(igual); if (!c) { c = velhos.find(igual); const tipo = tipoDoRotulo(r); c = c ? { ...c } : { rotulo: bonito(r), tipo, extenso: extensoDe(tipo, "") }; if (!c.id || acha(c.id)) c.id = novoId(); E.campos.push(c); } marcar(d, [{ o: p, de: m.index, ate: m.index + m[0].length }], c.id); }
+    if (!E.guardar) for (const p of paragrafos(d)) for (let m; (m = p.texto.match(/\{\{?\s*([^{}\u27e6\u27e7]{1,80}?)\s*\}\}?/)); ) { const r = m[1].replace(/[_\s]+/g, " "), igual = (c) => igualar(c.rotulo) === igualar(r); let c = E.campos.find(igual); if (!c) { c = velhos.find(igual); const tipo = tipoDoRotulo(r); c = c ? { ...c } : { rotulo: bonito(r), tipo, extenso: extensoDe(tipo, "") }; if (!c.id || acha(c.id)) c.id = novoId(); E.campos.push(c); } marcar(d, [{ o: p, de: m.index, ate: m.index + m[0].length }], c.id); }
     if (E.timbre && typeof E.timbre === "string" && E.timbre !== "word" && (E.timbre === "nenhum" || o.timbres().some((t) => t.id === E.timbre))) await porTimbre(); else E.timbre = temTimbre(d) ? "word" : null;
   }
   const arq = el("input", { type: "file", accept: ".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, onchange: async () => { const f = arq.files[0]; arq.value = ""; if (f) enviar(f); } });
@@ -51,25 +70,33 @@ export function editor(host, o) {
     if (/\.doc$/i.test(f.name)) return falha("Esse Word é do formato antigo (.doc). Abra no Word, escolha Salvar como, Documento do Word (.docx), e envie de novo.");
     if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return enviarPdf(f);
     if (f.size > 6e6) return falha("Esse Word tem " + Math.round(f.size / 1e6) + " MB, e o limite é 6 MB. No Word, clique em uma imagem, depois em Formatar Imagem e Compactar Imagens. Salve e envie de novo.");
-    try { await receber(await f.arrayBuffer()); E.origem = "word"; E.pdf = false; E.arquivo = f.name; if (!E.nome) E.nome = f.name.replace(/\.docx$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 120); falha(""); p0(); if (E.campos.length) recado(E.campos.length === 1 ? "O arquivo já veio com 1 dado marcado para trocar." : "O arquivo já veio com " + E.campos.length + " dados marcados para trocar."); } catch (e) { console.error(e); falha(e.code === "sem-texto" ? "Não achei texto nesse Word. Ele está vazio, ou o contrato está lá como foto. Envie um com o texto escrito." : "Não consegui abrir esse arquivo. Confira se é um Word (.docx) e se ele não tem senha."); }
+    try { const b = new Uint8Array(await f.arrayBuffer()); let so = ""; try { await receber(b); } catch (e) { if (e.code !== "sem-texto" || !temFigura(await abrir(b))) throw e; E.d = await abrirModelo(b); E.campos = []; E.antes = {}; guardadas = []; mexeu = true; so = "Esse Word é uma foto, sem texto escrito. Não dá para trocar dados nele."; } E.cru = b; E.so = so; if (so) E.guardar = true; E.origem = "word"; E.pdf = false; E.arquivo = f.name; if (!E.nome) E.nome = f.name.replace(/\.docx$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 120); falha(""); p0(); if (E.campos.length) recado(E.campos.length === 1 ? "O arquivo já veio com 1 dado marcado para trocar." : "O arquivo já veio com " + E.campos.length + " dados marcados para trocar."); } catch (e) { console.error(e); falha(e.code === "sem-texto" ? "Não achei texto nesse Word. Ele está vazio, ou o contrato está lá como foto. Envie um com o texto escrito." : "Não consegui abrir esse arquivo. Confira se é um Word (.docx) e se ele não tem senha."); }
   }
   // The PDF is read here and becomes a Word file; from then on it is the same as if a Word had been sent.
   async function enviarPdf(f) {
     if (f.size > 25e6) return falha("Esse PDF tem " + Math.round(f.size / 1e6) + " MB, e o limite é 25 MB. Envie só as páginas do contrato."); if (lendo) return; lendo = true; falha("Lendo o PDF…", true);
-    try { const { dePdf } = await import("./de-pdf.js?v=5"), r = await dePdf(await f.arrayBuffer()); await receber(r.bytes); E.origem = "word"; E.pdf = true; E.arquivo = f.name; if (!E.nome) E.nome = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 120); falha(""); p0(); recado("PDF recebido. Confira se o texto ficou certo."); }
-    catch (e) { console.error(e); falha(e.name === "PasswordException" ? "Esse PDF tem senha. Abra com a senha, imprima salvando como PDF e envie o novo." : e.code === "sem-texto" ? "Esse PDF é uma foto do papel, sem texto que dê para ler. Envie o arquivo do Word, ou use Escrever ou colar o texto." : e.code === "letras" ? "Não consegui ler as letras desse PDF. Envie o arquivo do Word, ou use Escrever ou colar o texto." : e.code === "longo" ? "Esse PDF tem mais de 60 páginas. Envie só as páginas do contrato." : "Não consegui abrir esse PDF. Confira se o arquivo abre no seu aparelho e tente de novo."); } finally { lendo = false; }
+    try { const b = new Uint8Array(await f.arrayBuffer()); let so = ""; if (E.guardar) await conferePdf(b); else so = await virarWord(b); chegouPdf(b, so); E.arquivo = f.name; if (!E.nome) E.nome = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 120); falha(""); p0(); recado(E.guardar ? "PDF recebido." : "PDF recebido. Confira se o texto ficou certo."); }
+    catch (e) { pdfRuim(e); } finally { lendo = false; }
   }
+  const conferePdf = async (b) => { const d = await lerPdf(b); await d.getPage(1); d.loadingTask.destroy().catch(() => {}); };
+  const chegouPdf = (b, so) => { E.cru = b; E.so = so; E.origem = "word"; E.pdf = true; mexeu = true; if (so || E.guardar) { E.guardar = true; E.d = null; E.campos = []; E.antes = {}; guardadas = []; } };
+  // Reads the words of the PDF. When it has none that can be read, says why: it can still be kept as it is.
+  async function virarWord(b) { try { const { dePdf } = await import("./de-pdf.js?v=6"); await receber((await dePdf(b.slice().buffer)).bytes); return ""; } catch (e) { const m = { "sem-texto": "Esse PDF é uma foto do papel. Não dá para trocar dados nele.", letras: "Não consegui ler as letras desse PDF. Não dá para trocar dados nele.", longo: "Esse PDF tem mais de 60 páginas. Não dá para trocar dados nele." }[e.code]; if (!m) throw e; await conferePdf(b); return m; } }
+  const temFigura = (d) => [...d.xml.document.getElementsByTagName("*")].some((e) => /^(drawing|pict)$/.test(e.localName));
+  async function converter() { lendo = true; falha("Lendo o PDF…", true); try { chegouPdf(E.cru, await virarWord(E.cru)); falha(""); } catch (e) { E.guardar = true; pdfRuim(e); } finally { lendo = false; } p0(); }
+  function pdfRuim(e) { console.error(e); falha(e.name === "PasswordException" ? "Esse PDF tem senha. Abra com a senha, imprima salvando como PDF e envie o novo." : "Não consegui abrir esse PDF. Confira se o arquivo abre no seu aparelho e tente de novo."); }
   const emTexto = () => paragrafos(E.d).filter((p) => p.parte === "document").length ? [...E.d.xml.document.getElementsByTagName("w:p")].map((p) => p.textContent.replace(TOKEN, (m, id, g) => "{" + (g ? acha(Number(id)).rotulo.toLocaleUpperCase("pt-BR") : acha(Number(id)).rotulo) + "}")).join("\n") : "";
-  async function lerTexto() { const v = texto.value.trim(); if (v.length < 15) return falha("Escreva ou cole o texto do documento."); if (texto.dataset.lido !== v) { await receber(await deTexto(v)); E.origem = "texto"; texto.dataset.lido = v; } return true; }
+  async function lerTexto() { const v = texto.value.trim(); if (v.length < 15) return falha("Escreva ou cole o texto do documento."); if (texto.dataset.lido !== v) { await receber(await deTexto(v)); E.origem = "texto"; E.cru = null; E.so = ""; E.fonte = v; texto.dataset.lido = v; } return true; }
   const deQual = () => { const s = el("select", { onchange: () => { E.estado = s.value; mexeu = true; } }, o.estados.map((x) => el("option", { value: x.id, selected: x.id === E.estado }, x.nome))); return campo("Estado", s, "O modelo aparece só na aba desse estado."); };
   function p0() {
     texto = null; const nome = el("input", { maxLength: 120, value: E.nome, placeholder: "Ex.: Contrato de honorários", oninput: () => { E.nome = nome.value; mexeu = true; } });
-    const escrever = (v) => { texto = el("textarea.texto", { rows: 14, value: v || "", placeholder: "CONTRATO DE HONORÁRIOS\n\nCONTRATANTE: Maria da Silva, CPF 000.000.000-00…", oninput: () => { mexeu = true; } }); if (v && E.d) texto.dataset.lido = v.trim(); quadro.replaceChildren(campo("Texto do documento", texto, "Cole o texto pronto ou escreva aqui. A primeira linha vira o título. Linha toda em maiúsculas vira subtítulo."), el("div", el("button.liso", { onclick: () => { rascunho = texto.value; texto = null; E.d = null; E.origem = ""; p0(); } }, "Prefiro enviar um arquivo"))); if (!v) texto.focus(); };
+    const escrever = (v) => { texto = el("textarea.texto", { rows: 14, value: v || "", placeholder: "CONTRATO DE HONORÁRIOS\n\nCONTRATANTE: Maria da Silva, CPF 000.000.000-00…", oninput: () => { mexeu = true; } }); if (v && E.d) texto.dataset.lido = v.trim(); quadro.replaceChildren(campo("Texto do documento", texto, "Cole o texto pronto ou escreva aqui. A primeira linha vira o título. Linha toda em maiúsculas vira subtítulo."), el("div", el("button.liso", { onclick: () => { rascunho = texto.value; texto = null; E.d = null; E.origem = ""; E.campos = []; p0(); } }, "Prefiro enviar um arquivo"))); if (!v) texto.focus(); if (passo === 0 && pe.firstChild) moldura(); };
     const quadro = el("div.quadro"), solta = { ondragover: (e) => { e.preventDefault(); quadro.classList.add("solta"); }, ondragleave: () => quadro.classList.remove("solta"), ondrop: (e) => { e.preventDefault(); quadro.classList.remove("solta"); if (e.dataTransfer.files[0]) enviar(e.dataTransfer.files[0]); } }; Object.assign(quadro, solta);
     if (E.d && E.origem === "texto") escrever(emTexto());
+    else if (E.guardar && E.cru) { const ver = el("div.papel"); quadro.replaceChildren(el("div.recebido", el("div", el("b", E.arquivo || "Documento guardado"), el("p.dica", E.so ? E.so + " Mas dá para guardar do jeito que está." : "Fica guardado igual ao arquivo que você enviou, com o timbre e tudo."), el("div.acoes-l", el("button", { onclick: () => arq.click() }, "Enviar outro arquivo"))), ver)); if (ehPdf(E.cru)) lerPdf(E.cru).then((d) => mostrarPdf(d, ver, 1)).catch(console.error); else abrirModelo(E.cru).then((d) => mostrar(d, ver, { valor: () => null })).catch(console.error); }
     else if (E.d) { const ver = el("div.papel"); quadro.replaceChildren(el("div.recebido", el("div", el("b", E.arquivo || "Documento recebido"), el("p.dica", E.pdf ? "O PDF virou um Word, para poder ser preenchido. Confira se o texto ficou certo. Se algo saiu do lugar, baixe o Word, arrume e envie de novo." : "Quer mudar alguma frase? Baixe o Word, mude no seu computador e envie de novo. O que você já adicionou volta marcado."), el("div.acoes-l", el("button", { onclick: () => arq.click() }, "Enviar outro arquivo"), el("button", { onclick: baixarModelo }, "Baixar este Word"))), ver)); mostrar(E.d, ver, { valor: (id) => rot(acha(id)) }).catch(console.error); }
-    else quadro.replaceChildren(el("div.duas", el("button.grande", { onclick: () => arq.click() }, el("b", "Enviar Word ou PDF"), el("span", "O contrato que você já usa. No Word (.docx), letra, logo e timbre ficam iguais. O PDF é lido e montado de novo.")), el("button.grande", { onclick: () => escrever(rascunho) }, el("b", "Escrever ou colar o texto"), el("span", "Para quem não tem o arquivo. O timbre você escolhe no próximo passo."))));
-    corpo.replaceChildren(...[el("div.ed-dito", el("h3", "Qual é o documento?"), el("p", "Pode ser um que já está preenchido com os dados de um cliente. No passo 3 você diz o que quer trocar.")), quadro, campo("Nome do modelo", nome, "É o nome que a equipe vai ver na lista."), o.modelo && o.modelo.estado && deQual(), arq, o.modelo && el("div", apagar())].filter(Boolean));
+    else quadro.replaceChildren(el("div.duas", el("button.grande", { onclick: () => arq.click() }, el("b", "Enviar Word ou PDF"), el("span", E.guardar ? "O arquivo fica guardado igualzinho ao que você enviar. Pode ser até um PDF escaneado." : "O contrato que você já usa. No Word (.docx), letra, logo e timbre ficam iguais. O PDF é lido e montado de novo.")), el("button.grande", { onclick: () => escrever(rascunho) }, el("b", "Escrever ou colar o texto"), el("span", "Para quem não tem o arquivo. O timbre você escolhe no próximo passo."))));
+    corpo.replaceChildren(...[el("div.ed-dito", el("h3", "Qual é o documento?"), dito), quadro, !(o.modelo && o.modelo.campos.length && !E.cru) && escolha0(), campo("Nome do modelo", nome, "É o nome que a equipe vai ver na lista."), o.modelo && o.modelo.estado && deQual(), arq, o.modelo && el("div", apagar())].filter(Boolean)); moldura();
   }
   async function baixarModelo() { const d = await abrir(await salvar(E.d)); trocarCampos(d, (id, g) => "{" + (g ? acha(id).rotulo.toLocaleUpperCase("pt-BR") : acha(id).rotulo) + "}"); baixar(await salvar(d, "blob"), (limpar(E.nome) || "modelo") + ".docx"); }
   const apagar = () => { const b = el("button.liso.perigo", { onclick: () => { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Sim, apagar este modelo"; return; } o.apagar(); } }, "Apagar este modelo"); return b; };
@@ -171,6 +198,6 @@ export function editor(host, o) {
     const ver = el("div.papel"), pintar = () => mostrar(E.d, ver, { valor: (id) => { const c = acha(id), v = escrito(c, valores[id]); return v ? { t: v, c: "campo" } : rot(c); } }).catch(console.error);
     corpo.replaceChildren(el("div.lados", el("div.lado-a", el("div.ed-dito", el("h3", "Teste antes de salvar"), el("p", "É isto que a equipe vai ver. Os dados são inventados: mude e veja no documento.")), formulario(E.campos, valores, pintar)), el("div.rolo", ver))); pintar();
   }
-  async function fim() { const b = $("ed-ir"); b.disabled = true; b.textContent = "Salvando…"; const demora = setTimeout(() => falha("A internet está lenta ou caiu. Deixe esta tela aberta: o modelo é salvo assim que ela voltar."), 12000); try { await o.guardar({ nome: E.nome.trim(), estado: E.estado, campos: E.campos, timbre: E.timbre, origem: E.origem, arquivo: E.arquivo || "" }, await salvar(E.d)); clearTimeout(demora); } catch (e) { clearTimeout(demora); console.error(e); b.disabled = false; b.textContent = "Salvar modelo"; falha(e.code === "permission-denied" ? "Você não tem permissão para salvar modelos." : e.code === "pesado" ? "Esse documento ficou pesado demais para salvar. Diminua as imagens do Word e envie de novo." : "Não consegui salvar. Tente de novo."); } }
-  return (async () => { if (o.bytes) { E.d = await abrirModelo(o.bytes, E.timbre); } await ir(0); })();
+  async function fim() { const b = $("ed-ir"); b.disabled = true; b.textContent = "Salvando…"; const demora = setTimeout(() => falha("A internet está lenta ou caiu. Deixe esta tela aberta: o modelo é salvo assim que ela voltar."), 12000); try { const b = E.guardar && E.cru ? E.cru : await salvar(E.d); if (b.length > 8e6) throw Object.assign(new Error("arquivo pesado"), { code: "pesado" }); await o.guardar({ nome: E.nome.trim(), estado: E.estado, campos: E.guardar ? [] : E.campos, timbre: E.guardar && E.cru ? "word" : E.timbre, origem: E.origem, arquivo: E.arquivo || "" }, b); clearTimeout(demora); } catch (e) { clearTimeout(demora); console.error(e); b.disabled = false; b.textContent = "Salvar modelo"; falha(e.code === "permission-denied" ? "Você não tem permissão para salvar modelos." : e.code === "pesado" ? "Esse documento ficou pesado demais para salvar. O limite é 8 MB. " + (E.guardar && E.pdf ? "Diminua o PDF e envie de novo." : "Diminua as imagens do Word e envie de novo.") : "Não consegui salvar. Tente de novo."); } }
+  return (async () => { if (o.bytes) { const pdf = ehPdf(o.bytes); if (E.guardar && E.origem !== "texto") { E.cru = o.bytes; E.pdf = pdf; } if (!pdf) E.d = await abrirModelo(o.bytes, E.timbre); } await ir(0); })();
 }

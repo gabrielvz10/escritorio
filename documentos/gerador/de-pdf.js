@@ -1,6 +1,6 @@
 // A contract that exists only as PDF becomes a Word file, which is what can be filled in. A PDF keeps loose letters in places: here they are read,
 // put back together as lines and paragraphs, and the letterhead (what is not the text) becomes the picture behind the page.
-import { abrirPdf, tela, leve } from "./timbre.js?v=5";
+import { abrirPdf, tela, leve } from "./timbre.js?v=6";
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", LARG = 1654;
 const erro = (code) => Object.assign(new Error(code), { code }), esc = (v) => v.replace(/\p{Cc}/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;"), tw = (v) => Math.round(v * 20);
 const conta = (l, f) => { const m = new Map(); for (const x of l) { const [k, n] = f(x); m.set(k, (m.get(k) || 0) + n); } return [...m].sort((a, b) => b[1] - a[1]); };
