@@ -1,7 +1,7 @@
 // The office's own new models: this page opens for one thing at a time (use, change, add, letterheads) and closes when it is done.
 // Everything that goes to the database passes through the page of the models (Proprios), as plain text.
-import { el, $, recado, dialogo, paraB64, deB64 } from "./comum.js?v=6";
-import { editor } from "./editor.js?v=6"; import { usar } from "./preencher.js?v=6"; import { criarTimbre, amostra } from "./timbre.js?v=6";
+import { el, $, recado, dialogo, paraB64, deB64 } from "./comum.js?v=7";
+import { editor } from "./editor.js?v=7"; import { usar } from "./preencher.js?v=7"; import { criarTimbre, amostra } from "./timbre.js?v=7";
 const P = window.parent.Proprios, folha = $("folha"), [acao, id] = location.hash.slice(1).split("="); let timbres = [], dlg = null;
 const novo = () => crypto.randomUUID().slice(0, 12), falhou = (e) => { console.error(e); recado(e.code === "permission-denied" ? "Você não tem permissão para isso." : "Não consegui. Tente de novo."); };
 const lerTimbres = async () => { timbres = (await P.timbres()).map((x) => JSON.parse(x)); };

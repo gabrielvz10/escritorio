@@ -1,9 +1,9 @@
 // Using a model: the questions on one side, the document on the other, and the two downloads.
-import { el, script, limpar, recado } from "./comum.js?v=6";
+import { el, script, limpar, recado } from "./comum.js?v=7";
 import { abrirModelo, salvar, mostrar, trocarCampos, folhasSoltas, usados } from "../../pdf/word/word.js?v=3";
-import { TIPOS, escrito, problema, inicial, advogados } from "./campos.js?v=6";
+import { TIPOS, escrito, problema, inicial, advogados } from "./campos.js?v=7";
 import { gerarPdf } from "../../pdf/word/papel-pdf.js?v=3";
-import { abrirPdf } from "./timbre.js?v=6";
+import { abrirPdf } from "./timbre.js?v=7";
 export function baixar(blob, nome) { const a = el("a", { href: URL.createObjectURL(blob), download: nome }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
 // A document kept as it came asks nothing. A PDF is kept as the PDF itself: it is only shown, never rebuilt.
@@ -12,7 +12,7 @@ export const lerPdf = async (b) => (await abrirPdf(b.slice())).doc; // a copy: t
 export async function mostrarPdf(doc, host, so) { // draws only the pages near the screen: a long one would not fit in the memory of a phone
   const pgs = new Map(), larg = Math.min(1600, Math.round((host.clientWidth || 400) * Math.min(3, Math.max(1.5, devicePixelRatio || 1)))), solta = (c) => { c.width = c.height = 1; };
   const vigia = new IntersectionObserver((l) => l.forEach(({ target: c, isIntersecting: v }) => { const x = pgs.get(c); if (!host.isConnected) { vigia.disconnect(); doc.loadingTask.destroy().catch(() => {}); return; } if (x.v === v) return; x.v = v; if (x.t) x.t.cancel(); x.t = null; if (!v) return solta(c);
-    const p = x.pg.getViewport({ scale: 1 }), t = x.pg.getViewport({ scale: larg / p.width }), novo = Object.assign(document.createElement("canvas"), { width: Math.round(t.width), height: Math.round(t.height) }); x.t = x.pg.render({ canvas: novo, viewport: t }); x.t.promise.then(() => { if (!x.v) return; c.width = novo.width; c.height = novo.height; c.getContext("2d").drawImage(novo, 0, 0); }, (e) => { if (e.name !== "RenderingCancelledException") console.error(e); }); }), { root: host.closest(".ed-corpo"), rootMargin: "800px 0px" });
+    const p = x.pg.getViewport({ scale: 1 }), t = x.pg.getViewport({ scale: larg / p.width }), novo = Object.assign(document.createElement("canvas"), { width: Math.round(t.width), height: Math.round(t.height) }); x.t = x.pg.render({ canvas: novo, viewport: t }); x.t.promise.then(() => { if (!x.v) return; c.width = novo.width; c.height = novo.height; c.getContext("2d").drawImage(novo, 0, 0); }, (e) => { if (e.name !== "RenderingCancelledException") console.error(e); }); }), { root: (innerWidth > 900 && host.closest(".rolo")) || host.closest(".ed-corpo"), rootMargin: "800px 0px" });
   for (let i = 1; i <= Math.min(so || Infinity, doc.numPages); i++) { const pg = await doc.getPage(i), v = pg.getViewport({ scale: 1 }), c = el("canvas.fl-pdf", { role: "img", ariaLabel: "Página " + i }); c.style.aspectRatio = v.width + " / " + v.height; solta(c); pgs.set(c, { pg, v: false }); host.append(c); vigia.observe(c); }
 }
 
@@ -34,7 +34,7 @@ export async function usar(host, m, bytes, sair, vale = (x) => x) {
   async function gerar(tipo, b) {
     const ruim = m.campos.filter((c) => f.erros[c.id].ver(true)); if (ruim.length) { msg.textContent = ruim.length === 1 ? "Falta conferir: " + ruim[0].rotulo + "." : "Falta conferir " + ruim.length + " perguntas."; msg.classList.add("bad"); f.erros[ruim[0].id].foco(); return; }
     msg.classList.remove("bad"); msg.textContent = "Preparando…"; b.disabled = true;
-    if (pdf || (pronto && tipo === "word" && m.origem !== "texto")) { baixar(new Blob([bytes], { type: pdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), (limpar(m.nome) || "documento") + (pdf ? ".pdf" : ".docx")); msg.textContent = "Baixado."; b.disabled = false; return; } // the very file that was sent
+    if (pdf || (pronto && tipo === "word" && (m.origem === "igual" || (m.timbre === "word" && m.origem !== "texto")))) { baixar(new Blob([bytes], { type: pdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), (limpar(m.nome) || "documento") + (pdf ? ".pdf" : ".docx")); msg.textContent = "Baixado."; b.disabled = false; return; } // the very file that was sent
     try { const x = await abrirModelo(bytes, m.timbre); trocarCampos(x, (id, g) => { const c = acha(id), v = c ? escrito(c, valores[id]) : ""; return g ? v.toLocaleUpperCase("pt-BR") : v; }); const n = m.campos.find((c) => c.tipo === "nome"), nome = (limpar(m.nome) || "documento") + (n && valores[n.id] ? "-" + limpar(escrito(n, valores[n.id])) : "");
       if (tipo === "word") baixar(await salvar(x, "blob", m.nome), nome + ".docx"); else { await Promise.all([script("../../pdf/pdf-lib.min.js"), script("../../pdf/word/lib/fontkit.min.js")]); baixar(await folhasSoltas(x, (l) => gerarPdf(l, m.nome, window.Acesso.escritorio.nome)), nome + ".pdf"); } msg.textContent = "Baixado."; escreveu = false; } catch (e) { console.error(e); msg.textContent = "Não consegui gerar o arquivo. Tente de novo."; msg.classList.add("bad"); } b.disabled = false;
   }
