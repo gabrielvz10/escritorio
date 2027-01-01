@@ -633,11 +633,10 @@ function pillPagamento(c) {
   }
   return pagou(c) ? el("span", "pill ok", "Pago") : el("span", "pill warn", "Pagamento pendente");
 }
-// Already happened, and somebody forgot to write how it ended: the result, the payment or the amount charged.
+// Already happened, and somebody forgot to write how it ended: the result or the amount charged. Who still owes is in "Pagamento pendente".
 function faltaPreencher(c) {
   const s = situacao(c); if (s !== "passada" && s !== "manif") return [];
   const l = []; if (!c.saiuManifestacao && !c.resultado) l.push("o resultado");
-  if (devePagar(c) && !pagou(c) && !parcelado(c)) l.push("o pagamento");
   if (devePagar(c) && !(Number(c.valor) > 0)) l.push("o valor");
   return l;
 }
@@ -733,7 +732,7 @@ function renderLista() {
 
   const box = $("list"); box.replaceChildren();
   if (!lista.length) {
-    box.appendChild(el("div", "empty", custodias.length ? (f === "preencher" && !q ? "Tudo preenchido. Nenhuma audiência já realizada ficou sem resultado, pagamento ou valor." : "Nenhuma custódia com esse filtro.") : "Nenhuma custódia ainda. Toque em \"+ Nova custódia\" para cadastrar a primeira."));
+    box.appendChild(el("div", "empty", custodias.length ? (f === "preencher" && !q ? "Tudo preenchido. Nenhuma audiência já realizada ficou sem resultado ou valor." : "Nenhuma custódia com esse filtro.") : "Nenhuma custódia ainda. Toque em \"+ Nova custódia\" para cadastrar a primeira."));
   }
   lista.forEach((c) => {
     const card = el("button", "card"); card.type = "button";
@@ -745,7 +744,7 @@ function renderLista() {
     const tags = el("div", "tags");
     const pr = pillResultado(c); if (pr) tags.appendChild(pr);
     const pp = pillPagamento(c); if (pp) tags.appendChild(pp);
-    if (f === "preencher") tags.replaceChildren(...(pr ? [pr] : []), el("span", "pill warn", "Falta " + faltaPreencher(c).join(", ").replace(/, ([^,]*)$/, " e $1")));
+    if (f === "preencher") tags.prepend(el("span", "pill warn", "Falta " + faltaPreencher(c).join(", ").replace(/, ([^,]*)$/, " e $1")));
     if (tags.childElementCount) card.appendChild(tags);
     const grupos = el("div", "grupos"), arq = c.qtdArquivos;
     for (const g of [[["Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Crime", c.crime], ["Processo", c.numeroProcesso]], [["Estado", nomeUF(c.estado)], ["Fórum", c.forum], ["Audiência", textoAud(c)]], [["Contratante", textoContratante(c)], ["Telefone", c.telefone], ["Arquivos", arq ? String(arq) : "Nenhum"]]]) {
